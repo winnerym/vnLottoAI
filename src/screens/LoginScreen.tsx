@@ -1,8 +1,10 @@
-import { ActivityIndicator, Alert, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, SafeAreaView, ScrollView, StyleSheet, Text } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { MysticStarfieldBackground } from '../components/MysticStarfieldBackground';
+import { GlassButton } from '../components/GlassButton';
+import { GlassPanel } from '../components/ui/GlassPanel';
 import { ScreenHeaderWithBack } from '../components/ScreenHeaderWithBack';
-import { MYSTIC } from '../theme/mysticTheme';
+import { glassFieldStyles } from '../theme/glassField';
+import { SEMI } from '../theme/semiDarkTheme';
 
 export type LoginProvidersPanelProps = {
   onPressGoogle: () => void;
@@ -30,35 +32,41 @@ export function LoginProvidersPanel({
     <>
       <Text style={styles.subtitle}>꿈 해몽 번호 추천을 이용하려면 로그인해 주세요.</Text>
 
-      <View style={styles.card}>
-        <Pressable
+      <GlassPanel style={styles.card}>
+        <GlassButton
+          label="Google로 계속하기"
           onPress={onPressGoogle}
-          style={[styles.providerButton, styles.googleButton]}
           disabled={busy}
-        >
-          {busy ? (
-            <ActivityIndicator color={MYSTIC.goldBright} />
-          ) : (
-            <Text style={styles.googleButtonText}>Google로 계속하기</Text>
-          )}
-        </Pressable>
-
-        <Pressable onPress={onPressApple} style={[styles.providerButton, styles.appleButton]}>
-          <Text style={styles.appleButtonText}>Apple로 계속하기</Text>
-        </Pressable>
-
-        <Pressable onPress={onPressZalo} style={[styles.providerButton, styles.zaloButton]}>
-          <Text style={styles.zaloButtonText}>Zalo로 계속하기</Text>
-        </Pressable>
-      </View>
+          loading={isGoogleSigningIn}
+          variant="primary"
+          size="lg"
+          fullWidth
+          style={styles.providerSpacing}
+        />
+        <GlassButton
+          label="Apple로 계속하기"
+          onPress={onPressApple}
+          variant="ghost"
+          fullWidth
+          style={styles.providerSpacing}
+          textStyle={styles.providerGhostText}
+        />
+        <GlassButton
+          label="Zalo로 계속하기"
+          onPress={onPressZalo}
+          variant="ghost"
+          fullWidth
+          textStyle={styles.providerGhostText}
+        />
+      </GlassPanel>
 
       <Text style={styles.hint}>Apple·Zalo 연동은 곧 제공될 예정입니다.</Text>
 
       {isLoggedIn && (
-        <View style={styles.authStatusCard}>
+        <GlassPanel style={styles.authStatusCard}>
           <Text style={styles.authStatusTitle}>Google 로그인됨</Text>
           {!!loggedInEmail && <Text style={styles.authStatusEmail}>{loggedInEmail}</Text>}
-        </View>
+        </GlassPanel>
       )}
     </>
   );
@@ -81,8 +89,7 @@ export function LoginScreen({
 }: LoginScreenProps) {
   return (
     <SafeAreaView style={styles.safeArea}>
-      <MysticStarfieldBackground />
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <ScreenHeaderWithBack
         onBack={onBack}
         title="로그인 / Dang nhap"
@@ -114,7 +121,7 @@ export function loginComingSoonZalo() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: MYSTIC.bg,
+    backgroundColor: SEMI.bodyBg,
   },
   container: {
     paddingHorizontal: 24,
@@ -123,80 +130,41 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   subtitle: {
-    color: MYSTIC.textMuted,
+    color: SEMI.bodyMuted,
     fontSize: 15,
     lineHeight: 22,
     textAlign: 'center',
   },
   card: {
     marginTop: 8,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: MYSTIC.borderGold,
-    backgroundColor: MYSTIC.surfaceSoft,
     padding: 18,
     gap: 12,
   },
-  providerButton: {
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 48,
+  providerSpacing: {
+    marginBottom: 10,
+    alignSelf: 'stretch',
   },
-  googleButton: {
-    backgroundColor: 'rgba(15, 23, 42, 0.65)',
-    borderWidth: 1,
-    borderColor: MYSTIC.borderGold,
-  },
-  googleButtonText: {
-    color: MYSTIC.text,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  appleButton: {
-    backgroundColor: 'rgba(15, 23, 42, 0.65)',
-    borderWidth: 1,
-    borderColor: MYSTIC.borderGold,
-  },
-  appleButtonText: {
-    color: MYSTIC.text,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  zaloButton: {
-    backgroundColor: 'rgba(15, 23, 42, 0.65)',
-    borderWidth: 1,
-    borderColor: MYSTIC.neonBlue,
-  },
-  zaloButtonText: {
-    color: MYSTIC.text,
-    fontSize: 16,
-    fontWeight: '700',
+  providerGhostText: {
+    color: SEMI.bodyText,
   },
   hint: {
-    color: MYSTIC.textMuted,
+    color: SEMI.bodyMuted,
     fontSize: 12,
     textAlign: 'center',
     marginTop: 4,
   },
   authStatusCard: {
     marginTop: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: MYSTIC.borderGold,
-    backgroundColor: MYSTIC.surfaceSoft,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+    ...glassFieldStyles.rowField,
     gap: 2,
   },
   authStatusTitle: {
-    color: MYSTIC.goldBright,
+    color: SEMI.goldTextOnWhite,
     fontSize: 12,
     fontWeight: '800',
   },
   authStatusEmail: {
-    color: MYSTIC.text,
+    color: SEMI.bodyText,
     fontSize: 13,
     fontWeight: '700',
   },

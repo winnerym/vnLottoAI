@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { StatusBar } from 'expo-status-bar';
 import {
   ActivityIndicator,
@@ -59,8 +60,14 @@ import { DreamDemographicsModal } from './components/DreamDemographicsModal';
 import { AdmobTestBanner } from './components/AdmobTestBanner';
 import { LotteryResultBannerAd } from './components/LotteryResultBannerAd';
 import { initMobileAds } from './lib/initMobileAds';
+import { GLASS_BUTTON } from './theme/glassButton';
+import { GLASS_PANEL, glassWebBackdropStyle } from './theme/glassPanel';
 import { SEMI, semiCardShadow } from './theme/semiDarkTheme';
-import { AppHeaderBrand, getAppHeaderScrollContentPaddingTopWelcome } from './components/AppHeaderBrand';
+import {
+  AppHeaderBrand,
+  getAppHeaderScrollContentPaddingTop,
+  getAppHeaderScrollContentPaddingTopWelcome,
+} from './components/AppHeaderBrand';
 import { injectMysticCssVariables } from './theme/mysticWebCss';
 import {
   ensureUserProfileOnDreamEntry,
@@ -87,17 +94,24 @@ import { DreamAnalysisScreen } from './screens/DreamAnalysisScreen';
 import { MyDreamJournalScreen } from './screens/MyDreamJournalScreen';
 import { DrawLotteryHistoryScreen } from './screens/DrawLotteryHistoryScreen';
 import { UserAccountScreen } from './screens/UserAccountScreen';
-import { ResultBottomTabBar, resultBottomTabBarChromeStyles } from './components/ResultBottomTabBar';
-import { CollapsibleHeroTitle, CollapsibleStickyBar } from './components/CollapsibleScrollHeader';
+import { AppFloatingTabDock } from './navigation/AppFloatingTabDock';
+import { CollapsibleStickyBar } from './components/CollapsibleScrollHeader';
+import { useFloatingTabBarScroll } from './hooks/useFloatingTabBarScroll';
+import { RESULT_SCREEN_CHROME, WELCOME_SCREEN_CHROME } from './navigation/resultScreenChrome';
 import { FadeSlideIn } from './components/ui/FadeSlideIn';
 import { GlassCard } from './components/ui/GlassCard';
+import { GlassPanel } from './components/ui/GlassPanel';
+import { GlassButton } from './components/GlassButton';
 import { GoldGradientCtaButton } from './components/GoldGradientCtaButton';
-import { NavyGradientPressable } from './components/NavyGradientPressable';
-import { GoldGradientSurface, goldGradientActiveTextStyle } from './components/GoldGradientSurface';
+import {
+  GoldGradientSurface,
+  glassChipActiveTextStyle,
+  glassChipIdleTextStyle,
+  goldGradientActiveTextStyle,
+} from './components/GoldGradientSurface';
 import { NavyGradientSegmentTabs } from './components/NavyGradientSegmentTabs';
 import {
   NavyGradientSelectChip,
-  goldGradientActiveTextStyle as navyChipTitleActive,
 } from './components/NavyGradientSelectChip';
 import { MODERN_SPACE } from './theme/modernLayout';
 import { LoginBottomSheet } from './components/LoginBottomSheet';
@@ -276,9 +290,6 @@ const DRAW_LOTTERY_RESULT_TYPES: LotteryResultType[] = [
   'max3dpro',
 ];
 
-/** 복권 결과 하단 탭바가 화면 밖으로 내려갈 때 `translateY` 값(플로팅 높이·여백·그림자 여유) */
-const RESULT_TAB_BAR_OFF_Y = 118;
-
 /** 웹: 추첨일 바텀시트 안의 date 입력 스타일 */
 const webDatePickerSheetInputStyle: CSSProperties = {
   width: '100%',
@@ -287,10 +298,11 @@ const webDatePickerSheetInputStyle: CSSProperties = {
   fontWeight: 700,
   padding: '12px 14px',
   boxSizing: 'border-box',
-  borderRadius: 10,
-  border: '1px solid rgba(212, 175, 55, 0.65)',
-  backgroundColor: 'rgba(15, 23, 42, 0.72)',
+  borderRadius: 12,
+  border: `1px solid ${GLASS_PANEL.borderHairline}`,
+  backgroundColor: GLASS_BUTTON.inputBg,
   color: SEMI.bodyText,
+  ...glassWebBackdropStyle,
 };
 
 const LOTTERY_ICON_MAP: Record<string, string> = {
@@ -316,8 +328,11 @@ type AuthResumeState = {
 
 export function AppRoot() {
   const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
-  /** 결과 화면 고양이 헤더 이미지 하단 Y (Sticky 바 위치) */
-  const welcomeHeaderScrollPad = useMemo(
+  const resultScrollPaddingTop = useMemo(
+    () => getAppHeaderScrollContentPaddingTop(viewportHeight),
+    [viewportHeight],
+  );
+  const welcomeScrollPaddingTop = useMemo(
     () => getAppHeaderScrollContentPaddingTopWelcome(viewportHeight),
     [viewportHeight],
   );
@@ -390,65 +405,46 @@ export function AppRoot() {
   const [resultScrollToTopToken, setResultScrollToTopToken] = useState(0);
   const resultMainScrollRef = useRef<InstanceType<typeof ScrollView> | null>(null);
   const resultCollapsibleScrollY = useRef(new Animated.Value(0)).current;
-  const welcomeMainScrollRef = useRef<InstanceType<typeof ScrollView> | null>(null);
-  const resultTabBarTranslateY = useRef(new Animated.Value(RESULT_TAB_BAR_OFF_Y)).current;
-  const lastResultScrollY = useRef(0);
-  const resultTabBarOpacity = useMemo(
-    () =>
-      resultTabBarTranslateY.interpolate({
-        inputRange: [0, RESULT_TAB_BAR_OFF_Y],
-        outputRange: [1, 0],
-        extrapolate: 'clamp',
-      }),
-    [resultTabBarTranslateY],
-  );
-  useEffect(() => {
-    if (currentScreen !== 'result' && currentScreen !== 'vietlottHistory') {
-      resultTabBarTranslateY.setValue(RESULT_TAB_BAR_OFF_Y);
-      lastResultScrollY.current = 0;
-    }
-  }, [currentScreen, resultTabBarTranslateY]);
+  const welcomeCollapsibleScrollY = useRef(new Animated.Value(0)).current;
+  const welcomeMainScrollRef = useRef<Animated.ScrollView | null>(null);
 
-  const springResultTabBar = useCallback(
-    (to: number) => {
-      Animated.spring(resultTabBarTranslateY, {
-        toValue: to,
-        useNativeDriver: true,
-        friction: 9,
-        tension: 68,
-      }).start();
-    },
-    [resultTabBarTranslateY],
-  );
+  const floatingTabBarScrollEnabled =
+    currentScreen === 'result' ||
+    currentScreen === 'welcome' ||
+    currentScreen === 'dream' ||
+    currentScreen === 'user' ||
+    currentScreen === 'dreamJournal';
 
-  const handleResultMainScroll = useCallback(
-    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const y = e.nativeEvent.contentOffset.y;
-      const prev = lastResultScrollY.current;
-      const dy = y - prev;
-      lastResultScrollY.current = y;
-      if (y < 18) {
-        springResultTabBar(RESULT_TAB_BAR_OFF_Y);
-        return;
-      }
-      if (Math.abs(dy) < 8) return;
-      if (dy > 0) {
-        springResultTabBar(0);
-      } else {
-        springResultTabBar(RESULT_TAB_BAR_OFF_Y);
-      }
-    },
-    [springResultTabBar],
-  );
+  const {
+    opacity: floatingTabBarOpacity,
+    translateY: floatingTabBarTranslateY,
+    handleScroll: handleFloatingTabBarScroll,
+    showTabBar: showFloatingTabBar,
+  } = useFloatingTabBarScroll(floatingTabBarScrollEnabled);
 
   const onResultMainScrollAnimated = useMemo(
     () =>
       Animated.event([{ nativeEvent: { contentOffset: { y: resultCollapsibleScrollY } } }], {
         useNativeDriver: false,
-        listener: handleResultMainScroll,
+        listener: handleFloatingTabBarScroll,
       }),
-    [handleResultMainScroll, resultCollapsibleScrollY],
+    [handleFloatingTabBarScroll, resultCollapsibleScrollY],
   );
+
+  const onWelcomeScrollAnimated = useMemo(
+    () =>
+      Animated.event([{ nativeEvent: { contentOffset: { y: welcomeCollapsibleScrollY } } }], {
+        useNativeDriver: false,
+        listener: handleFloatingTabBarScroll,
+      }),
+    [handleFloatingTabBarScroll, welcomeCollapsibleScrollY],
+  );
+
+  const goToSubscriptionSettings = useCallback(() => {
+    setSelectedDateInput('');
+    lastFetchedResultParamsRef.current = '';
+    setCurrentScreen('welcome');
+  }, []);
 
   const isLoggedIn = !!session;
   const loggedInEmail = session?.user?.email || '';
@@ -542,21 +538,23 @@ export function AppRoot() {
 
   const provinceList = useMemo(() => PROVINCES[selectedRegion], [selectedRegion]);
 
-  /** 웰컴 페이지 세부 지역 칩: 넓은 화면에서 열 수를 늘려 그리드처럼 채움 */
-  const welcomeProvinceChipLayout = useMemo(() => {
-    const horizontalPad = 12 * 2 + 4 * 2;
-    const usable = Math.max(280, viewportWidth - horizontalPad);
+  /** 구독 화면 세부 지역 — 카드 안 가용 너비 기준 열 수(행마다 flex로 균등 분배) */
+  const welcomeProvinceGrid = useMemo(() => {
     const gap = 10;
-    const minChip = 108;
-    let cols = Math.min(6, Math.max(2, Math.floor((usable + gap) / (minChip + gap))));
-    while (cols > 2) {
-      const w = Math.floor((usable - gap * (cols - 1)) / cols);
-      if (w >= minChip) break;
-      cols -= 1;
-    }
-    const itemW = Math.floor((usable - gap * (cols - 1)) / cols);
-    return { itemW: Math.max(minChip, itemW) };
+    const horizontalInset = 2 * MODERN_SPACE.screenX + 2 * MODERN_SPACE.cardPad;
+    const usable = Math.max(280, viewportWidth - horizontalInset);
+    const cols = usable >= 300 ? 3 : 2;
+    return { cols, gap };
   }, [viewportWidth]);
+
+  const welcomeProvinceRows = useMemo(() => {
+    const { cols } = welcomeProvinceGrid;
+    const rows: string[][] = [];
+    for (let i = 0; i < provinceList.length; i += cols) {
+      rows.push(provinceList.slice(i, i + cols));
+    }
+    return rows;
+  }, [provinceList, welcomeProvinceGrid]);
 
   const onSelectRegion = (region: RegionKey) => {
     preventSearchHistoryOverwritingSelectionsRef.current = true;
@@ -1212,6 +1210,7 @@ export function AppRoot() {
       const sv = welcomeMainScrollRef.current;
       if (!sv) return;
       try {
+        welcomeCollapsibleScrollY.setValue(0);
         sv.scrollTo({ x: 0, y: 0, animated: false });
       } catch {
         /* noop */
@@ -1234,7 +1233,7 @@ export function AppRoot() {
       cancelAnimationFrame(raf);
       timeouts.forEach(clearTimeout);
     };
-  }, [currentScreen, isBootstrapping]);
+  }, [currentScreen, isBootstrapping, welcomeCollapsibleScrollY]);
 
   useEffect(() => {
     if (!session) return;
@@ -1789,7 +1788,12 @@ export function AppRoot() {
 
   const onResultTabHome = useCallback(() => {
     const fromHistory = currentScreen === 'vietlottHistory';
-    if (fromHistory) {
+    const leavingTabScreen =
+      currentScreen === 'dream' ||
+      currentScreen === 'dreamJournal' ||
+      currentScreen === 'user' ||
+      currentScreen === 'welcome';
+    if (fromHistory || leavingTabScreen) {
       setCurrentScreen('result');
     }
     const scrollResultToTop = () => {
@@ -1805,14 +1809,14 @@ export function AppRoot() {
         )?.getScrollableNode?.();
         if (node) node.scrollTop = 0;
       }
-      springResultTabBar(RESULT_TAB_BAR_OFF_Y);
+      showFloatingTabBar();
     };
-    if (fromHistory) {
+    if (fromHistory || leavingTabScreen) {
       requestAnimationFrame(scrollResultToTop);
     } else {
       scrollResultToTop();
     }
-  }, [currentScreen, resultCollapsibleScrollY, springResultTabBar]);
+  }, [currentScreen, resultCollapsibleScrollY, showFloatingTabBar]);
 
   const onResultTabDream = useCallback(() => {
     void onPressOpenDreamFromResult();
@@ -1981,33 +1985,34 @@ export function AppRoot() {
     return (
       <>
       <SafeAreaView style={styles.safeArea}>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
         <View style={styles.mainShell}>
           <View style={styles.appHeaderFixedWrap} pointerEvents="box-none">
-            <AppHeaderBrand showBranding={false} />
+            <AppHeaderBrand showBranding={false} resultTopShade />
           </View>
-          <CollapsibleStickyBar scrollY={resultCollapsibleScrollY} title="복권결과" />
+          <CollapsibleStickyBar
+            scrollY={resultCollapsibleScrollY}
+            title={RESULT_SCREEN_CHROME.screenTitle}
+            centerTitle={RESULT_SCREEN_CHROME.centerTitle}
+            onEditPress={goToSubscriptionSettings}
+            editAccessibilityLabel="구독 설정 화면으로 이동"
+            leftActionIcon="equalizer"
+            stickyBgMaxOpacity={RESULT_SCREEN_CHROME.stickyBgMaxOpacity}
+            fixedTopTitle={RESULT_SCREEN_CHROME.fixedTopTitle}
+          />
           <Animated.ScrollView
             ref={resultMainScrollRef}
-            style={styles.mainScroll}
+            style={[styles.mainScroll, styles.collapsibleScreenScrollHost]}
             keyboardShouldPersistTaps="handled"
             onScroll={onResultMainScrollAnimated}
             scrollEventThrottle={16}
             contentContainerStyle={[
-              styles.resultScrollContent,
-              {
-                paddingTop: 50,
-                paddingBottom: 128,
-              },
+              styles.collapsibleScreenScrollContent,
+              { paddingTop: resultScrollPaddingTop },
             ]}
           >
-            <View style={[styles.resultScrollBody, { zIndex: 3 }]}>
-          <CollapsibleHeroTitle
-            scrollY={resultCollapsibleScrollY}
-            title="복권결과"
-            subtitle="전통복권 · Vietlott 당첨 조회"
-          />
-          <View style={styles.resultSection}>
+            <View style={[styles.collapsibleScrollBody, styles.resultScrollBody]}>
+          <GlassPanel style={styles.resultSection}>
             <Text style={styles.resultSectionTitle}>빠른검색</Text>
             <View style={styles.traditionalHistoryCheckRow}>
               <TextInput
@@ -2023,22 +2028,17 @@ export function AppRoot() {
                 autoCapitalize="none"
                 accessibilityLabel="빠른검색용 번호 6자리, 숫자만"
               />
-              <NavyGradientPressable
+              <GlassButton
+                label="조회하기"
                 onPress={() => void onPressScanTraditionalHistory()}
                 disabled={historyCheckLoading || !historyCheckSubmitReady}
+                loading={historyCheckLoading}
+                variant="primary"
                 style={[
                   styles.traditionalHistoryCheckCta,
                   !historyCheckSubmitReady && !historyCheckLoading && styles.traditionalHistoryCheckCtaDisabled,
                 ]}
-                contentStyle={styles.traditionalHistoryCheckCtaInner}
-                borderRadius={12}
-              >
-                {historyCheckLoading ? (
-                  <ActivityIndicator color="#f8fafc" />
-                ) : (
-                  <Text style={styles.traditionalHistoryCheckCtaText}>조회하기</Text>
-                )}
-              </NavyGradientPressable>
+              />
             </View>
             {historyCheckError ? (
               <Text style={[styles.emptyLotteryText, { color: '#fca5a5', marginTop: 8 }]}>
@@ -2084,9 +2084,9 @@ export function AppRoot() {
                 )}
               </>
             ) : null}
-          </View>
+          </GlassPanel>
 
-          <View style={styles.resultSection}>
+          <GlassPanel style={styles.resultSection}>
             <Text style={styles.resultSectionTitle}>표시 성·추첨일 / Tinh • Ngay</Text>
             <View style={styles.dateRow}>
               <Pressable
@@ -2166,12 +2166,13 @@ export function AppRoot() {
                       }}
                     />
                   )}
-                  <Pressable
+                  <GlassButton
+                    label="완료"
                     onPress={() => setResultDatePickerOpen(false)}
-                    style={[styles.datePickerDone, styles.datePickerDoneInSheet]}
-                  >
-                    <Text style={styles.datePickerDoneText}>완료</Text>
-                  </Pressable>
+                    variant="secondary"
+                    fullWidth
+                    style={styles.datePickerDoneInSheet}
+                  />
                 </View>
               </View>
             </Modal>
@@ -2211,9 +2212,9 @@ export function AppRoot() {
                             setResultBrowseProvince(PROVINCES[region.key][0]);
                             setProvincePickerOpen(false);
                           }}
-                          borderRadius={12}
-                          paddingVertical={12}
-                          paddingHorizontal={14}
+                          borderRadius={16}
+                          paddingVertical={14}
+                          paddingHorizontal={16}
                           style={styles.provincePickerRegionRow}
                         >
                           <Text
@@ -2242,9 +2243,9 @@ export function AppRoot() {
                                 setResultBrowseProvince(province);
                                 setProvincePickerOpen(false);
                               }}
-                              borderRadius={10}
-                              paddingVertical={12}
-                              paddingHorizontal={14}
+                              borderRadius={14}
+                              paddingVertical={14}
+                              paddingHorizontal={16}
                               style={styles.provincePickerRow}
                             >
                               <Text
@@ -2262,19 +2263,20 @@ export function AppRoot() {
                       </View>
                     ))}
                   </ScrollView>
-                  <Pressable
+                  <GlassButton
+                    label="닫기"
                     onPress={() => setProvincePickerOpen(false)}
-                    style={[styles.datePickerDone, styles.provinceSheetCloseBtn]}
-                  >
-                    <Text style={styles.datePickerDoneText}>닫기</Text>
-                  </Pressable>
+                    variant="secondary"
+                    fullWidth
+                    style={styles.provinceSheetCloseBtn}
+                  />
                 </View>
               </View>
             </Modal>
-          </View>
+          </GlassPanel>
 
           <View style={styles.resultTraditionalShell}>
-            <View style={[styles.resultSection, styles.resultTraditionalCard]}>
+            <GlassPanel style={[styles.resultSection, styles.resultTraditionalCard]}>
               <Text style={styles.resultSectionTitle}>전통 복권 / Xo so kien thiet</Text>
               {!isLoadingResults && traditionalRows.length > 0 ? (
                 <NavyGradientSegmentTabs
@@ -2292,7 +2294,6 @@ export function AppRoot() {
               ) : traditionalColumns.length === 0 ? (
                 <Text style={styles.emptyLotteryText}>결과를 준비 중입니다.</Text>
               ) : null}
-            </View>
             {!isLoadingResults && traditionalColumns.length > 0 ? (
               <View style={styles.traditionalTableBleed}>
                 {resultBrowseScope === 'province' ? (
@@ -2383,14 +2384,11 @@ export function AppRoot() {
                 )}
               </View>
             ) : null}
+            </GlassPanel>
           </View>
 
-          <View style={styles.resultSection}>
+          <GlassPanel style={styles.resultSection}>
             <Text style={styles.resultSectionTitle}>추첨식 복권 / Vietlott</Text>
-            <Text style={styles.resultSectionCaption}>
-              기준 추첨일은 베트남 오늘({isoToDdMmYyyy(vnTodayIso())})이며 달력 선택과 무관합니다. 해당일 데이터가 없으면 DB에
-              있는 가장 최근 회차를 보여 줍니다.
-            </Text>
             {isLoadingResults ? (
               <ActivityIndicator size="large" color="#d1d5db" style={styles.loader} />
             ) : selectedLotteries.length === 0 ? (
@@ -2545,7 +2543,7 @@ export function AppRoot() {
                 );
               })
             )}
-          </View>
+          </GlassPanel>
 
           <LotteryResultBannerAd />
 
@@ -2557,42 +2555,16 @@ export function AppRoot() {
             </FadeSlideIn>
           )}
 
-          <View style={styles.resultSubscriptionChangeRow}>
-            <Pressable
-              onPress={() => {
-                setSelectedDateInput('');
-                lastFetchedResultParamsRef.current = '';
-                setCurrentScreen('welcome');
-              }}
-              style={styles.subscriptionChangeBtn}
-              hitSlop={12}
-              accessibilityRole="button"
-              accessibilityLabel="구독 변경, 구독 화면으로 이동"
-            >
-              <Text style={styles.subscriptionChangeBtnText}>구독 변경</Text>
-            </Pressable>
-          </View>
-
             </View>
         </Animated.ScrollView>
-        <Animated.View
-          pointerEvents="box-none"
-          style={[
-            styles.resultBottomTabDock,
-            resultBottomTabBarChromeStyles.shell,
-            {
-              opacity: resultTabBarOpacity,
-              transform: [{ translateY: resultTabBarTranslateY }],
-            },
-          ]}
-        >
-          <ResultBottomTabBar
-            activeTab="home"
-            onPressHome={onResultTabHome}
-            onPressDream={onResultTabDream}
-            onPressUser={onResultTabUser}
-          />
-        </Animated.View>
+        <AppFloatingTabDock
+          activeTab="home"
+          onPressHome={onResultTabHome}
+          onPressDream={onResultTabDream}
+          onPressUser={onResultTabUser}
+          opacity={floatingTabBarOpacity}
+          translateY={floatingTabBarTranslateY}
+        />
         <AdmobTestBanner />
         </View>
       </SafeAreaView>
@@ -2604,20 +2576,31 @@ export function AppRoot() {
   if (currentScreen === 'user') {
     return (
       <>
-        <UserAccountScreen
-          onBack={() => setCurrentScreen('result')}
-          isLoggedIn={isLoggedIn}
-          displayName={loggedInProfile.displayName}
-          emailLine={loggedInEmail || 'Google 로그인됨'}
-          avatarUrl={loggedInProfile.avatarUrl}
-          onPressLogout={onPressAuthShortcutFromResult}
-          onPressGoogle={() => {
-            loginOAuthResumeTargetRef.current = 'user';
-            void onPressGoogleLogin();
-          }}
-          isGoogleSigningIn={isGoogleSigningIn}
-          isAuthBootstrapping={isAuthBootstrapping}
-        />
+        <View style={styles.mainShell}>
+          <UserAccountScreen
+            onBack={() => setCurrentScreen('result')}
+            onMainScroll={handleFloatingTabBarScroll}
+            isLoggedIn={isLoggedIn}
+            displayName={loggedInProfile.displayName}
+            emailLine={loggedInEmail || 'Google 로그인됨'}
+            avatarUrl={loggedInProfile.avatarUrl}
+            onPressLogout={onPressAuthShortcutFromResult}
+            onPressGoogle={() => {
+              loginOAuthResumeTargetRef.current = 'user';
+              void onPressGoogleLogin();
+            }}
+            isGoogleSigningIn={isGoogleSigningIn}
+            isAuthBootstrapping={isAuthBootstrapping}
+          />
+          <AppFloatingTabDock
+            activeTab="user"
+            onPressHome={onResultTabHome}
+            onPressDream={onResultTabDream}
+            onPressUser={onResultTabUser}
+            opacity={floatingTabBarOpacity}
+            translateY={floatingTabBarTranslateY}
+          />
+        </View>
         {loginBottomSheet}
         <AdmobTestBanner />
       </>
@@ -2645,17 +2628,36 @@ export function AppRoot() {
 
   if (currentScreen === 'dreamJournal') {
     return (
-      <MyDreamJournalScreen
-        session={session}
-        onBack={() => setCurrentScreen(journalReturnScreen)}
-      />
+      <>
+        <SafeAreaView style={styles.safeArea}>
+          <StatusBar style="light" />
+          <View style={styles.mainShell}>
+            <MyDreamJournalScreen
+              session={session}
+              onBack={() => setCurrentScreen(journalReturnScreen)}
+              onMainScroll={handleFloatingTabBarScroll}
+            />
+            <AppFloatingTabDock
+              activeTab="dream"
+              onPressHome={onResultTabHome}
+              onPressDream={onResultTabDream}
+              onPressUser={onResultTabUser}
+              opacity={floatingTabBarOpacity}
+              translateY={floatingTabBarTranslateY}
+            />
+          </View>
+          {loginBottomSheet}
+        </SafeAreaView>
+      </>
     );
   }
 
   if (currentScreen === 'dream') {
     return (
       <>
+        <View style={styles.mainShell}>
         <DreamAnalysisScreen
+          onMainScroll={handleFloatingTabBarScroll}
           dreamInput={dreamInput}
           onDreamInputChange={setDreamInput}
           dreamLotteryKind={dreamLotteryKind}
@@ -2682,6 +2684,15 @@ export function AppRoot() {
             setCurrentScreen('dreamJournal');
           }}
         />
+        <AppFloatingTabDock
+          activeTab="dream"
+          onPressHome={onResultTabHome}
+          onPressDream={onResultTabDream}
+          onPressUser={onResultTabUser}
+          opacity={floatingTabBarOpacity}
+          translateY={floatingTabBarTranslateY}
+        />
+        </View>
         <DreamDemographicsModal
           visible={dreamDemographicsModalOpen}
           onSave={handleDreamDemographicsSave}
@@ -2696,31 +2707,31 @@ export function AppRoot() {
   return (
     <>
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
       <View style={styles.mainShell}>
           <View style={styles.appHeaderFixedWrap} pointerEvents="box-none">
-            <AppHeaderBrand />
+            <AppHeaderBrand showBranding={false} resultTopShade />
           </View>
-      <ScrollView
+          <CollapsibleStickyBar
+            scrollY={welcomeCollapsibleScrollY}
+            title={WELCOME_SCREEN_CHROME.screenTitle}
+            centerTitle={WELCOME_SCREEN_CHROME.centerTitle}
+            stickyBgMaxOpacity={WELCOME_SCREEN_CHROME.stickyBgMaxOpacity}
+            fixedTopTitle={WELCOME_SCREEN_CHROME.fixedTopTitle}
+          />
+      <Animated.ScrollView
         ref={welcomeMainScrollRef}
-        style={styles.mainScroll}
+        style={[styles.mainScroll, styles.collapsibleScreenScrollHost]}
         keyboardShouldPersistTaps="handled"
+        onScroll={onWelcomeScrollAnimated}
+        scrollEventThrottle={16}
         contentContainerStyle={[
-          styles.welcomeScrollContent,
-          { paddingTop: welcomeHeaderScrollPad },
+          styles.collapsibleScreenScrollContent,
+          { paddingTop: welcomeScrollPaddingTop },
         ]}
       >
-        <View style={[styles.welcomeScrollBody, { zIndex: 3 }]}>
+        <View style={[styles.collapsibleScrollBody, styles.welcomeScrollBody]}>
         <FadeSlideIn delay={0}>
-          <GlassCard style={{ marginBottom: 0 }}>
-            <Text style={styles.welcomeLead}>
-              아래에서 지역과 복권을 선택한 뒤, 「구독 복권 저장」으로 당첨 결과를 확인하세요. AI 행운 번호는 결과
-              화면에서 열 수 있어요.
-            </Text>
-          </GlassCard>
-        </FadeSlideIn>
-
-        <FadeSlideIn delay={90}>
           <GlassCard style={{ marginBottom: 0 }}>
           <Text style={styles.sectionTitle}>지역 선택 / Chon khu vuc</Text>
           <View style={styles.regionGrid}>
@@ -2732,8 +2743,8 @@ export function AppRoot() {
                   active={active}
                   onPress={() => onSelectRegion(region.key)}
                   borderRadius={18}
-                  paddingVertical={12}
-                  paddingHorizontal={8}
+                  paddingVertical={14}
+                  paddingHorizontal={14}
                   contentAlign="center"
                   style={styles.regionChipSurface}
                 >
@@ -2753,28 +2764,36 @@ export function AppRoot() {
         <FadeSlideIn delay={130}>
           <GlassCard style={{ marginBottom: 0 }}>
           <Text style={styles.sectionTitle}>세부 지역 / Tinh thanh</Text>
-          <View style={styles.chipWrap}>
-            {provinceList.map((province) => {
-              const active = selectedProvince === province;
-              return (
-                <GoldGradientSurface
-                  key={province}
-                  active={active}
-                  onPress={() => onSelectProvinceChip(province)}
-                  borderRadius={999}
-                  paddingVertical={10}
-                  paddingHorizontal={10}
-                  style={{ width: welcomeProvinceChipLayout.itemW }}
-                >
-                  <Text
-                    style={[styles.chipText, active && goldGradientActiveTextStyle()]}
-                    numberOfLines={2}
-                  >
-                    {province}
-                  </Text>
-                </GoldGradientSurface>
-              );
-            })}
+          <View style={[styles.chipWrap, { gap: welcomeProvinceGrid.gap }]}>
+            {welcomeProvinceRows.map((row, rowIndex) => (
+              <View
+                key={`province-row-${rowIndex}`}
+                style={[styles.provinceChipRow, { gap: welcomeProvinceGrid.gap }]}
+              >
+                {row.map((province) => {
+                  const active = selectedProvince === province;
+                  return (
+                    <GoldGradientSurface
+                      key={province}
+                      active={active}
+                      onPress={() => onSelectProvinceChip(province)}
+                      borderRadius={999}
+                      paddingVertical={14}
+                      paddingHorizontal={10}
+                      contentAlign="center"
+                      style={styles.provinceChipCellFlex}
+                    >
+                      <Text
+                        style={[styles.chipText, active && goldGradientActiveTextStyle()]}
+                        numberOfLines={2}
+                      >
+                        {province}
+                      </Text>
+                    </GoldGradientSurface>
+                  );
+                })}
+              </View>
+            ))}
           </View>
           </GlassCard>
         </FadeSlideIn>
@@ -2791,15 +2810,37 @@ export function AppRoot() {
                   key={lottery}
                   active={active}
                   onPress={() => onToggleLottery(lottery)}
-                  borderRadius={14}
-                  paddingVertical={12}
-                  paddingHorizontal={13}
                   style={styles.lotteryOptionChip}
                 >
-                  <Text style={[styles.lotteryText, active && navyChipTitleActive()]}>
-                    {active ? '✓ ' : ''}
-                    {lottery}
-                  </Text>
+                  <View style={styles.lotteryChipContent}>
+                    {active ? (
+                      <Ionicons
+                        name="checkmark"
+                        size={14}
+                        color={GLASS_BUTTON.accent}
+                        style={styles.lotteryCheck}
+                      />
+                    ) : (
+                      <View style={styles.lotteryCheckPlaceholder} />
+                    )}
+                    {!!LOTTERY_ICON_MAP[lottery] && (
+                      <Image
+                        source={{ uri: LOTTERY_ICON_MAP[lottery] }}
+                        style={styles.lotteryOptionLogo}
+                        resizeMode="contain"
+                        accessibilityIgnoresInvertColors
+                      />
+                    )}
+                    <Text
+                      style={[
+                        styles.lotteryText,
+                        active ? glassChipActiveTextStyle() : glassChipIdleTextStyle(),
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {lottery}
+                    </Text>
+                  </View>
                 </NavyGradientSelectChip>
               );
             })}
@@ -2808,17 +2849,6 @@ export function AppRoot() {
         </FadeSlideIn>
 
         <FadeSlideIn delay={210}>
-          <GlassCard style={{ marginBottom: 0 }}>
-          <Text style={styles.summaryTitle}>선택 요약 / Tom tat lua chon</Text>
-          <Text style={styles.summaryText}>지역: {selectedRegionLabel}</Text>
-          <Text style={styles.summaryText}>성(Province): {selectedProvince}</Text>
-          <Text style={styles.summaryText}>
-            복권: {selectedLotteries.length > 0 ? selectedLotteries.join(', ') : '선택 없음'}
-          </Text>
-          </GlassCard>
-        </FadeSlideIn>
-
-        <FadeSlideIn delay={250}>
           <View style={styles.welcomeGoldCtaWrap}>
             <GoldGradientCtaButton
               label={isSavingHistory ? '저장 중... / Dang luu...' : '구독 복권 저장 (Luu ve dang ky)'}
@@ -2828,7 +2858,15 @@ export function AppRoot() {
           </View>
         </FadeSlideIn>
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
+      <AppFloatingTabDock
+        activeTab="home"
+        onPressHome={onResultTabHome}
+        onPressDream={onResultTabDream}
+        onPressUser={onResultTabUser}
+        opacity={floatingTabBarOpacity}
+        translateY={floatingTabBarTranslateY}
+      />
       <AdmobTestBanner />
       </View>
     </SafeAreaView>

@@ -2,6 +2,7 @@
  * 세미 다크: 헤더만 다크 네이비, 본문 흰색 + 검정 글씨, 카드는 옅은 그림자.
  */
 import { Platform } from 'react-native';
+import { GLASS_PANEL } from './glassPanel';
 
 export const SEMI = {
   /** 히어로 헤더 상단 밴드 (요청 색상) */
@@ -11,14 +12,16 @@ export const SEMI = {
   /** 접이식 Sticky 헤더 배경 — 네이비 */
   collapsibleHeaderBg: '#0a1628',
   collapsibleHeaderBorder: 'rgba(248, 250, 252, 0.14)',
-  bodyBg: '#ffffff',
+  /** 스크롤 본문 바탕 — 글래스 카드 뒤가 은은히 비치도록 톤 */
+  bodyBg: '#dce6f4',
   bodyText: '#111827',
   bodyMuted: '#4b5563',
   /** 별칭 — 보조 설명용 */
   bodyTextMuted: '#4b5563',
-  cardBg: '#ffffff',
-  cardBorder: 'rgba(15, 23, 42, 0.1)',
-  cardBorderStrong: 'rgba(15, 23, 42, 0.18)',
+  cardBg: GLASS_PANEL.bg,
+  cardBgSolid: GLASS_PANEL.bgSolid,
+  cardBorder: GLASS_PANEL.borderHairline,
+  cardBorderStrong: 'rgba(15, 23, 42, 0.16)',
   /** 카드 위 그림자용 */
   shadowColor: '#0f172a',
   /** 행운·주요 CTA 골드 */
@@ -72,6 +75,8 @@ export function semiCssVariablesBlock(): string {
   --card-bg: ${s.cardBg};
   --card-border: ${s.cardBorder};
   --card-border-strong: ${s.cardBorderStrong};
+  --glass-input-bg: ${GLASS_PANEL.bgInput};
+  --glass-blur-px: ${GLASS_PANEL.webBackdropBlurPx};
   --gold: ${s.gold};
   --gold-strong: ${s.goldStrong};
   --gold-heading: ${s.goldTextOnWhite};

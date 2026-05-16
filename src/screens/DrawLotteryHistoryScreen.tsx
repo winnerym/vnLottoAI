@@ -9,6 +9,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -17,18 +18,21 @@ import { buildDreamHitNumberSet, isDreamHitDisplay } from '../lib/drawResultDrea
 import type { LuckyNumberResponse } from '../lib/dreamFortune';
 import { formatBallWithMode, type PrizeDisplayMode } from '../lib/prizeTailFormat';
 import { supabase } from '../lib/supabase';
-import { AppHeaderBrand } from '../components/AppHeaderBrand';
-import { CollapsibleHeroTitle, CollapsibleStickyBar } from '../components/CollapsibleScrollHeader';
+import { AppHeaderBrand, getAppHeaderScrollContentPaddingTop } from '../components/AppHeaderBrand';
+import { CollapsibleStickyBar } from '../components/CollapsibleScrollHeader';
+import { HISTORY_SCREEN_CHROME } from '../navigation/resultScreenChrome';
+import { GlassButton } from '../components/GlassButton';
 import { PremiumDrawBall } from '../components/PremiumDrawBall';
-import { ResultBottomTabBar, resultBottomTabBarChromeStyles } from '../components/ResultBottomTabBar';
+import { AppFloatingTabDock } from '../navigation/AppFloatingTabDock';
 import { GlassCard } from '../components/ui/GlassCard';
 import { appStyles } from '../styles/appStyles';
+import { GLASS_PANEL } from '../theme/glassPanel';
 import { MODERN_SPACE } from '../theme/modernLayout';
 import {
   NavyGradientSelectChip,
+  glassChipIdleTextStyle,
   goldGradientActiveTextStyle,
 } from '../components/NavyGradientSelectChip';
-import { BUTTON_GRADIENT, BUTTON_GRADIENT_TEXT } from '../theme/buttonGradient';
 import { SEMI } from '../theme/semiDarkTheme';
 
 type DrawLotteryResultType = 'mega645' | 'power655' | 'keno' | 'max3d' | 'max3dpro';
@@ -147,6 +151,7 @@ export function DrawLotteryHistoryScreen({
   onTabDream,
   onTabUser,
 }: Props) {
+  const { height: windowHeight } = useWindowDimensions();
   const historyCollapsibleScrollY = useRef(new Animated.Value(0)).current;
   const historyTabBarTranslateY = useRef(new Animated.Value(HISTORY_TAB_BAR_OFF_Y)).current;
   const lastHistoryScrollY = useRef(0);
@@ -381,12 +386,7 @@ export function DrawLotteryHistoryScreen({
 
   const listHeader = useMemo(
     () => (
-      <View style={styles.listHeaderRoot}>
-        <CollapsibleHeroTitle
-          scrollY={historyCollapsibleScrollY}
-          title="추첨식 복권 히스토리"
-          subtitle="Vietlott · 모두보기"
-        />
+      <View style={appStyles.collapsibleListHeaderRoot}>
         <View style={styles.tabBarOuter}>
           <GlassCard padded={false} style={styles.tabGlass}>
             <ScrollView
@@ -402,13 +402,16 @@ export function DrawLotteryHistoryScreen({
                     key={tab.resultType}
                     active={sel}
                     onPress={() => setTabIndex(idx)}
-                    borderRadius={12}
-                    paddingVertical={10}
-                    paddingHorizontal={14}
+                    borderRadius={16}
+                    paddingVertical={14}
+                    paddingHorizontal={16}
                     style={styles.tabChip}
                   >
                     <Text
-                      style={[styles.tabChipText, sel && goldGradientActiveTextStyle()]}
+                      style={[
+                        styles.tabChipText,
+                        sel ? goldGradientActiveTextStyle() : glassChipIdleTextStyle(),
+                      ]}
                       numberOfLines={1}
                     >
                       {tab.label}
@@ -422,15 +425,15 @@ export function DrawLotteryHistoryScreen({
         {feed.error ? (
           <View style={styles.centerMsg}>
             <Text style={styles.errorText}>{feed.error}</Text>
-            <Pressable
-              style={styles.retryBtn}
+            <GlassButton
+              label="다시 시도"
+              variant="secondary"
               onPress={() => {
                 inFlightRef.current[active.resultType] = false;
                 void loadDrawHistory(active.resultType, 'initial', { force: true });
               }}
-            >
-              <Text style={styles.retryBtnText}>다시 시도</Text>
-            </Pressable>
+              style={styles.retryBtn}
+            />
           </View>
         ) : null}
         {!feed.error && feed.loading && !feed.loadedOnce ? (
@@ -545,20 +548,23 @@ export function DrawLotteryHistoryScreen({
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
       <View style={styles.mainShell}>
         <View style={styles.appHeaderFixedWrap} pointerEvents="box-none">
-          <AppHeaderBrand showBranding={false} />
+          <AppHeaderBrand showBranding={false} resultTopShade />
         </View>
         <CollapsibleStickyBar
           scrollY={historyCollapsibleScrollY}
-          title="추첨식 히스토리 · vnLottoAI"
+          title={HISTORY_SCREEN_CHROME.screenTitle}
           onBackPress={onBack}
           backAccessibilityLabel="당첨 결과 화면으로 돌아가기"
+          centerTitle={HISTORY_SCREEN_CHROME.centerTitle}
+          stickyBgMaxOpacity={HISTORY_SCREEN_CHROME.stickyBgMaxOpacity}
+          fixedTopTitle={HISTORY_SCREEN_CHROME.fixedTopTitle}
         />
         <Animated.FlatList
           ref={listRef}
-          style={[appStyles.mainScroll, styles.historyListHost]}
+          style={[appStyles.mainScroll, appStyles.collapsibleScreenScrollHost]}
           data={showHistoryList ? feed.items : []}
           keyExtractor={(item) => String(item.id)}
           renderItem={renderHistoryRow}
@@ -578,26 +584,19 @@ export function DrawLotteryHistoryScreen({
             ) : null
           }
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.historyListContent}
-        />
-        <Animated.View
-          pointerEvents="box-none"
-          style={[
-            appStyles.resultBottomTabDock,
-            resultBottomTabBarChromeStyles.shell,
-            {
-              opacity: historyTabBarOpacity,
-              transform: [{ translateY: historyTabBarTranslateY }],
-            },
+          contentContainerStyle={[
+            appStyles.collapsibleScreenScrollContent,
+            { paddingTop: getAppHeaderScrollContentPaddingTop(windowHeight) },
           ]}
-        >
-          <ResultBottomTabBar
-            activeTab="home"
-            onPressHome={handleTabHomePress}
-            onPressDream={onTabDream}
-            onPressUser={onTabUser}
-          />
-        </Animated.View>
+        />
+        <AppFloatingTabDock
+          activeTab="home"
+          onPressHome={handleTabHomePress}
+          onPressDream={onTabDream}
+          onPressUser={onTabUser}
+          opacity={historyTabBarOpacity}
+          translateY={historyTabBarTranslateY}
+        />
       </View>
     </SafeAreaView>
   );
@@ -611,14 +610,6 @@ const styles = StyleSheet.create({
   mainShell: {
     flex: 1,
     position: 'relative',
-  },
-  historyListHost: {
-    flex: 1,
-    minHeight: 0,
-    paddingHorizontal: MODERN_SPACE.screenX,
-  },
-  listHeaderRoot: {
-    paddingBottom: 4,
   },
   appHeaderFixedWrap: {
     position: 'absolute',
@@ -648,29 +639,21 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   tabChipText: {
-    color: SEMI.bodyText,
-    fontWeight: '700',
     fontSize: 13,
     textAlign: 'center',
-  },
-  historyListContent: {
-    paddingHorizontal: 0,
-    paddingTop: 50,
-    paddingBottom: 128,
-    flexGrow: 1,
   },
   gridRow: {
     flexDirection: 'row',
     alignItems: 'stretch',
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: '#e5e7eb',
-    backgroundColor: '#ffffff',
+    backgroundColor: GLASS_PANEL.tableRowBg,
   },
   gridRowAlt: {
-    backgroundColor: '#f1f5f9',
+    backgroundColor: GLASS_PANEL.tableRowAltBg,
   },
   gridHeaderRow: {
-    backgroundColor: '#ffffff',
+    backgroundColor: GLASS_PANEL.tableHeaderBg,
     borderBottomWidth: 1,
     borderBottomColor: SEMI.cardBorder,
     paddingVertical: 2,
@@ -770,7 +753,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    paddingHorizontal: MODERN_SPACE.screenX,
   },
   loadingLabel: {
     color: SEMI.bodyText,
@@ -788,17 +770,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   retryBtn: {
-    marginTop: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 12,
-    backgroundColor: BUTTON_GRADIENT.softBg,
-    borderWidth: 1,
-    borderColor: BUTTON_GRADIENT.softBorder,
-  },
-  retryBtnText: {
-    color: BUTTON_GRADIENT_TEXT.onSoft,
-    fontWeight: '800',
+    marginTop: 12,
+    alignSelf: 'center',
   },
   footerSpinner: {
     marginVertical: 16,

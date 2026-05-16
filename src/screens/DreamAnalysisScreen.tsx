@@ -9,19 +9,27 @@ import {
   Switch,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import type { DreamLotteryKind, DreamLotteryOptionRow, LuckyNumberResponse } from '../lib/dreamFortune';
 import { GoldGradientCtaButton } from '../components/GoldGradientCtaButton';
-import { NavyGradientPressable } from '../components/NavyGradientPressable';
-import { AppHeaderBrand } from '../components/AppHeaderBrand';
-import { BUTTON_GRADIENT_TEXT } from '../theme/buttonGradient';
-import { CollapsibleHeroTitle, CollapsibleStickyBar } from '../components/CollapsibleScrollHeader';
+import { GlassButton } from '../components/GlassButton';
+import { GlassPanel } from '../components/ui/GlassPanel';
+import { AppHeaderBrand, getAppHeaderScrollContentPaddingTop } from '../components/AppHeaderBrand';
+import { GLASS_BUTTON } from '../theme/glassButton';
+import { glassFieldPlaceholder, glassFieldStyles } from '../theme/glassField';
+import { GLASS_PANEL } from '../theme/glassPanel';
+import { CollapsibleStickyBar } from '../components/CollapsibleScrollHeader';
+import { appStyles } from '../styles/appStyles';
+import { DREAM_SCREEN_CHROME } from '../navigation/resultScreenChrome';
 import { DreamFortuneResultNumbers } from '../components/dream/DreamFortuneResultNumbers';
 import { DreamLotteryKindPicker } from '../components/dream/DreamLotteryKindPicker';
 import { LuckGaugeTen } from '../components/LuckGaugeTen';
-import { SEMI, semiCardShadow } from '../theme/semiDarkTheme';
+import { SEMI } from '../theme/semiDarkTheme';
 
 const DREAM_STORY_PLACEHOLDER =
   '"단순한 번호 뽑기가 아닙니다. 당신의 오늘을 AI가 분석합니다!"\n\n' +
@@ -51,6 +59,8 @@ export type DreamAnalysisScreenProps = {
   luckGaugeFilled: number;
   onBackToResult: () => void;
   onPressOpenDreamJournal: () => void;
+  /** 하단 탭 바 스크롤 숨김(복권결과와 동일) */
+  onMainScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
 };
 
 export function DreamAnalysisScreen({
@@ -72,45 +82,49 @@ export function DreamAnalysisScreen({
   luckGaugeFilled,
   onBackToResult,
   onPressOpenDreamJournal,
+  onMainScroll,
 }: DreamAnalysisScreenProps) {
+  const { height: windowHeight } = useWindowDimensions();
   const [dreamInputFocused, setDreamInputFocused] = useState(false);
   const dreamCollapsibleScrollY = useRef(new Animated.Value(0)).current;
   const onDreamScroll = useMemo(
     () =>
       Animated.event([{ nativeEvent: { contentOffset: { y: dreamCollapsibleScrollY } } }], {
         useNativeDriver: false,
+        listener: onMainScroll,
       }),
-    [dreamCollapsibleScrollY],
+    [dreamCollapsibleScrollY, onMainScroll],
   );
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
       <View style={styles.shellRelative}>
         <View style={styles.appHeaderFixedWrap} pointerEvents="box-none">
-          <AppHeaderBrand showBranding={false} />
+          <AppHeaderBrand showBranding={false} resultTopShade />
         </View>
         <CollapsibleStickyBar
           scrollY={dreamCollapsibleScrollY}
-          title="AI 행운번호 · vnLottoAI"
+          title={DREAM_SCREEN_CHROME.screenTitle}
           onBackPress={onBackToResult}
           backAccessibilityLabel="결과 화면으로 돌아가기"
+          centerTitle={DREAM_SCREEN_CHROME.centerTitle}
+          stickyBgMaxOpacity={DREAM_SCREEN_CHROME.stickyBgMaxOpacity}
+          fixedTopTitle={DREAM_SCREEN_CHROME.fixedTopTitle}
         />
         <Animated.ScrollView
-          style={styles.mainScroll}
+          style={[styles.mainScroll, appStyles.collapsibleScreenScrollHost]}
           keyboardShouldPersistTaps="handled"
           onScroll={onDreamScroll}
           scrollEventThrottle={16}
-          contentContainerStyle={[styles.resultContainer, { paddingTop: 50, paddingBottom: 36 }]}
+          contentContainerStyle={[
+            appStyles.collapsibleScreenScrollContent,
+            { paddingTop: getAppHeaderScrollContentPaddingTop(windowHeight) },
+          ]}
         >
-          <View style={styles.dreamBodyBelowHeader}>
-            <CollapsibleHeroTitle
-              scrollY={dreamCollapsibleScrollY}
-              title="AI 추천 행운번호"
-              subtitle="꿈·일상 입력 후 AI 번호·해몽"
-            />
+          <View style={appStyles.collapsibleScrollBody}>
             <LuckGaugeTen filledSteps={luckGaugeFilled} />
-          <View style={styles.section}>
+          <GlassPanel style={styles.section}>
             <Text style={styles.helperText}>
               꿈 내용을 입력한 뒤 복권 종류를 고르면, 해당 규칙에 맞는 행운 번호·해몽을 받아요.
             </Text>
@@ -118,7 +132,7 @@ export function DreamAnalysisScreen({
               value={dreamInput}
               onChangeText={onDreamInputChange}
               placeholder={DREAM_STORY_PLACEHOLDER}
-              placeholderTextColor="rgba(75, 85, 99, 0.55)"
+              placeholderTextColor={glassFieldPlaceholder}
               multiline
               onFocus={() => setDreamInputFocused(true)}
               onBlur={() => setDreamInputFocused(false)}
@@ -218,11 +232,10 @@ export function DreamAnalysisScreen({
                 </View>
               </Animated.View>
             )}
-          </View>
-          <NavyGradientPressable
+          </GlassPanel>
+          <GlassButton
             onPress={onPressOpenDreamJournal}
-            variant="soft"
-            borderRadius={16}
+            variant="secondary"
             style={styles.dreamJournalButtonWrap}
             contentStyle={styles.dreamJournalButton}
           >
@@ -232,7 +245,7 @@ export function DreamAnalysisScreen({
               <Text style={styles.dreamJournalButtonSub}>Lich su so may man AI / AI lucky number history</Text>
             </View>
             <Text style={styles.dreamJournalChevron}>›</Text>
-          </NavyGradientPressable>
+          </GlassButton>
         </View>
         </Animated.ScrollView>
       </View>
@@ -264,23 +277,14 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     ...Platform.select({ android: { elevation: 4 }, default: {} }),
   },
-  dreamBodyBelowHeader: {
-    zIndex: 3,
-    gap: 22,
-  },
   resultContainer: {
-    paddingHorizontal: 20,
     paddingBottom: 36,
     gap: 22,
   },
   section: {
-    backgroundColor: SEMI.cardBg,
-    borderRadius: 20,
-    paddingVertical: 18,
+    paddingVertical: 16,
     paddingHorizontal: 16,
-    borderWidth: 1,
-    borderColor: SEMI.cardBorder,
-    ...semiCardShadow,
+    gap: 12,
   },
   sectionTitle: {
     color: SEMI.goldTextOnWhite,
@@ -298,19 +302,13 @@ const styles = StyleSheet.create({
     letterSpacing: SEMI.letterSpacingBody,
   },
   dreamInput: {
+    ...glassFieldStyles.inputMultiline,
     minHeight: 220,
-    backgroundColor: SEMI.cardBg,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: SEMI.cardBorder,
     color: SEMI.bodyText,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
     textAlignVertical: 'top',
     fontWeight: '600',
     lineHeight: SEMI.lineHeightBody,
     letterSpacing: SEMI.letterSpacingBody,
-    ...semiCardShadow,
   },
   dreamInputFocused: {
     borderColor: SEMI.gold,
@@ -328,13 +326,7 @@ const styles = StyleSheet.create({
     gap: 12,
     marginTop: 10,
     marginBottom: 6,
-    paddingVertical: 14,
-    paddingHorizontal: 14,
-    backgroundColor: SEMI.cardBg,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: SEMI.cardBorder,
-    ...semiCardShadow,
+    ...glassFieldStyles.rowField,
   },
   imageToggleTextCol: {
     flex: 1,
@@ -355,15 +347,8 @@ const styles = StyleSheet.create({
     letterSpacing: SEMI.letterSpacingBody,
   },
   geminiResultCard: {
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: SEMI.cardBorder,
-    backgroundColor: SEMI.cardBg,
-    paddingVertical: 16,
-    paddingHorizontal: 14,
-    gap: 12,
     marginTop: 10,
-    ...semiCardShadow,
+    ...glassFieldStyles.innerBlock,
   },
   fortuneSourceBanner: {
     backgroundColor: SEMI.luckRedSoft,
@@ -472,35 +457,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingVertical: 16,
-    paddingHorizontal: 16,
     width: '100%',
   },
   dreamJournalButtonGlyph: {
-    color: BUTTON_GRADIENT_TEXT.onSoft,
-    fontSize: 22,
-    fontWeight: '700',
+    color: GLASS_BUTTON.accent,
+    fontSize: 20,
+    fontWeight: '600',
   },
   dreamJournalButtonTextCol: {
     flex: 1,
     gap: 4,
   },
   dreamJournalButtonTitle: {
-    color: SEMI.bodyText,
+    color: GLASS_BUTTON.textActive,
     fontSize: 16,
-    fontWeight: '900',
-    letterSpacing: SEMI.letterSpacingTitle,
+    fontWeight: '600',
+    letterSpacing: GLASS_BUTTON.letterSpacing,
   },
   dreamJournalButtonSub: {
-    color: SEMI.bodyMuted,
+    color: GLASS_BUTTON.textMutedIdle,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
     lineHeight: 18,
-    letterSpacing: SEMI.letterSpacingBody,
+    letterSpacing: 0.25,
   },
   dreamJournalChevron: {
-    color: BUTTON_GRADIENT_TEXT.onSoft,
-    fontSize: 22,
-    fontWeight: '300',
+    color: GLASS_BUTTON.textMutedIdle,
+    fontSize: 20,
+    fontWeight: '400',
   },
 });

@@ -1,8 +1,10 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { SEMI } from '../theme/semiDarkTheme';
+import { BlurView } from 'expo-blur';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { GLASS_BUTTON } from '../theme/glassButton';
+import { GLASS_PANEL, glassWebBackdropStyle } from '../theme/glassPanel';
 import {
-  GoldGradientSurface,
-  goldGradientActiveTextStyle,
+  glassChipActiveTextStyle,
+  glassChipIdleTextStyle,
 } from './GoldGradientSurface';
 
 export type NavySegmentTab = {
@@ -17,56 +19,125 @@ type Props = {
   onChange: (key: string) => void;
 };
 
-/** 가로 세그먼트 탭(상금 표시 모드 등) — 선택 탭 네이비 그라데이션 */
+/** 연결형 세그먼트 — 트랙(움푹) + 선택 pill이 떠 보이도록 대비 */
 export function NavyGradientSegmentTabs({ tabs, value, onChange }: Props) {
   return (
-    <View style={styles.row} accessibilityRole="tablist">
-      {tabs.map((tab) => {
+    <View style={styles.track} accessibilityRole="tablist">
+      {Platform.OS !== 'web' ? (
+        <BlurView
+          intensity={GLASS_PANEL.blurIntensity}
+          tint="light"
+          style={StyleSheet.absoluteFillObject}
+          pointerEvents="none"
+        />
+      ) : null}
+      {tabs.map((tab, index) => {
         const active = value === tab.key;
+        const isFirst = index === 0;
+        const isLast = index === tabs.length - 1;
         return (
-          <GoldGradientSurface
+          <Pressable
             key={tab.key}
-            active={active}
             onPress={() => onChange(tab.key)}
-            borderRadius={0}
-            paddingVertical={10}
-            paddingHorizontal={4}
-            contentAlign="center"
-            style={styles.tabCell}
             accessibilityRole="tab"
             accessibilityLabel={tab.accessibilityLabel ?? tab.label}
             accessibilityState={{ selected: active }}
+            style={({ pressed }) => [
+              styles.segment,
+              !active && styles.segmentIdle,
+              active && styles.segmentActive,
+              active && isFirst && styles.segmentActiveFirst,
+              active && isLast && styles.segmentActiveLast,
+              pressed && styles.segmentPressed,
+            ]}
           >
             <Text
-              style={[styles.tabText, active && styles.tabTextActive, active && goldGradientActiveTextStyle()]}
+              style={[
+                styles.tabText,
+                active ? glassChipActiveTextStyle() : glassChipIdleTextStyle(),
+                active ? styles.tabTextActive : styles.tabTextIdle,
+              ]}
               numberOfLines={1}
             >
               {tab.label}
             </Text>
-          </GoldGradientSurface>
+          </Pressable>
         );
       })}
     </View>
   );
 }
 
+const TRACK_RADIUS = 16;
+const SEGMENT_INSET = 3;
+
 const styles = StyleSheet.create({
-  row: {
+  track: {
     flexDirection: 'row',
     marginTop: 12,
-    borderRadius: 10,
+    borderRadius: TRACK_RADIUS,
     overflow: 'hidden',
-    borderWidth: 0,
+    borderWidth: StyleSheet.hairlineWidth + 0.5,
+    borderColor: GLASS_BUTTON.border,
+    padding: SEGMENT_INSET,
+    position: 'relative',
+    backgroundColor: GLASS_BUTTON.segmentTrackBg,
+    ...Platform.select({
+      web: glassWebBackdropStyle,
+      default: {},
+    }),
   },
-  tabCell: {
+  segment: {
     flex: 1,
     minWidth: 0,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: TRACK_RADIUS - SEGMENT_INSET,
+  },
+  segmentIdle: {
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+  },
+  segmentActive: {
+    backgroundColor: GLASS_BUTTON.segmentActiveBg,
+    borderWidth: 1,
+    borderColor: GLASS_BUTTON.segmentActiveBorder,
+    ...Platform.select({
+      ios: {
+        shadowColor: GLASS_BUTTON.accent,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.22,
+        shadowRadius: 8,
+      },
+      android: { elevation: 3 },
+      web: {
+        boxShadow: '0 2px 10px rgba(14, 165, 233, 0.18)',
+      },
+      default: {},
+    }),
+  },
+  segmentActiveFirst: {
+    borderTopLeftRadius: TRACK_RADIUS - SEGMENT_INSET,
+    borderBottomLeftRadius: TRACK_RADIUS - SEGMENT_INSET,
+  },
+  segmentActiveLast: {
+    borderTopRightRadius: TRACK_RADIUS - SEGMENT_INSET,
+    borderBottomRightRadius: TRACK_RADIUS - SEGMENT_INSET,
+  },
+  segmentPressed: {
+    opacity: 0.92,
+    transform: [{ scale: 0.985 }],
   },
   tabText: {
-    color: SEMI.bodyText,
-    fontWeight: '800',
     fontSize: 13,
     textAlign: 'center',
   },
-  tabTextActive: {},
+  tabTextIdle: {
+    opacity: 0.88,
+  },
+  tabTextActive: {
+    opacity: 1,
+  },
 });

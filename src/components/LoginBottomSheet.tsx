@@ -1,12 +1,6 @@
-import {
-  ActivityIndicator,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { GlassButton } from './GlassButton';
+import { GlassPanel } from './ui/GlassPanel';
 import { SEMI } from '../theme/semiDarkTheme';
 
 export type LoginBottomSheetProps = {
@@ -43,34 +37,39 @@ export function LoginBottomSheet({
     >
       <View style={styles.root}>
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="닫기" />
-        <View style={styles.card}>
-          <Text style={styles.title}>로그인</Text>
-          {isLoggedIn ? (
-            <Text style={styles.email}>{loggedInEmail || '로그인됨'}</Text>
-          ) : (
-            <Text style={styles.hint}>Google 계정으로 로그인할 수 있어요.</Text>
-          )}
-          <Pressable
-            onPress={onPressGoogle}
-            disabled={busy}
-            style={[styles.btn, styles.btnGoogle, busy && styles.btnDisabled]}
-          >
-            {isGoogleSigningIn ? (
-              <ActivityIndicator color={SEMI.onHeader} />
+        <GlassPanel borderRadius={18} style={styles.card}>
+            <Text style={styles.title}>로그인</Text>
+            {isLoggedIn ? (
+              <Text style={styles.email}>{loggedInEmail || '로그인됨'}</Text>
             ) : (
-              <Text style={styles.btnGoogleText}>Google로 계속하기</Text>
+              <Text style={styles.hint}>Google 계정으로 로그인할 수 있어요.</Text>
             )}
-          </Pressable>
-          <Pressable onPress={onPressApple} style={[styles.btn, styles.btnGhost]}>
-            <Text style={styles.btnGhostText}>Apple (준비 중)</Text>
-          </Pressable>
-          <Pressable onPress={onPressZalo} style={[styles.btn, styles.btnGhost]}>
-            <Text style={styles.btnGhostText}>Zalo (준비 중)</Text>
-          </Pressable>
-          <Pressable onPress={onClose} style={styles.close}>
-            <Text style={styles.closeText}>닫기</Text>
-          </Pressable>
-        </View>
+            <GlassButton
+              label="Google로 계속하기"
+              onPress={onPressGoogle}
+              disabled={busy}
+              loading={isGoogleSigningIn}
+              variant="primary"
+              size="lg"
+              fullWidth
+              style={styles.btnSpacing}
+            />
+            <GlassButton
+              label="Apple (준비 중)"
+              onPress={onPressApple}
+              variant="ghost"
+              fullWidth
+              style={styles.btnSpacing}
+            />
+            <GlassButton
+              label="Zalo (준비 중)"
+              onPress={onPressZalo}
+              variant="ghost"
+              fullWidth
+              style={styles.btnSpacing}
+            />
+            <GlassButton label="닫기" onPress={onClose} variant="soft" fullWidth />
+        </GlassPanel>
       </View>
     </Modal>
   );
@@ -86,14 +85,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(15, 23, 42, 0.45)',
   },
   card: {
-    backgroundColor: SEMI.cardBg,
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
     paddingHorizontal: 20,
     paddingTop: 16,
     paddingBottom: 28,
-    borderWidth: 1,
-    borderColor: SEMI.cardBorderStrong,
+    borderBottomWidth: 0,
   },
   title: {
     fontSize: 20,
@@ -112,39 +107,8 @@ const styles = StyleSheet.create({
     color: SEMI.bodyText,
     marginBottom: 16,
   },
-  btn: {
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
+  btnSpacing: {
     marginBottom: 10,
-  },
-  btnDisabled: { opacity: 0.6 },
-  btnGoogle: {
-    backgroundColor: '#1a73e8',
-  },
-  btnGoogleText: {
-    color: SEMI.onHeader,
-    fontWeight: '800',
-    fontSize: 15,
-  },
-  btnGhost: {
-    borderWidth: 1,
-    borderColor: SEMI.cardBorderStrong,
-    backgroundColor: '#f9fafb',
-  },
-  btnGhostText: {
-    color: SEMI.bodyMuted,
-    fontWeight: '700',
-  },
-  close: {
-    marginTop: 8,
-    alignSelf: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-  },
-  closeText: {
-    color: SEMI.bodyMuted,
-    fontWeight: '700',
+    alignSelf: 'stretch',
   },
 });

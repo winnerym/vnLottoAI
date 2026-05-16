@@ -13,9 +13,10 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { createElement, useCallback, type CSSProperties } from 'react';
+import { createElement, useCallback, useMemo, useRef, type CSSProperties } from 'react';
 import type { RefObject } from 'react';
 import type { RegionKey } from '../lib/provinceMatch';
 import type { PrizeDisplayMode } from '../lib/prizeTailFormat';
@@ -25,10 +26,11 @@ import {
   isoToDdMmYyyy,
   normalizeUserOrApiDateToIso,
   parseIsoToLocalDate,
-  vnTodayIso,
 } from '../lib/lotteryDateFormat';
 import { getLuckyBallStyle } from '../lib/dreamFortune';
-import { AppHeaderBrand } from '../components/AppHeaderBrand';
+import { AppHeaderBrand, getAppHeaderScrollContentPaddingTop } from '../components/AppHeaderBrand';
+import { CollapsibleStickyBar } from '../components/CollapsibleScrollHeader';
+import { RESULT_SCREEN_CHROME } from '../navigation/resultScreenChrome';
 import { AdmobTestBanner } from '../components/AdmobTestBanner';
 import { LotteryResultBannerAd } from '../components/LotteryResultBannerAd';
 import { SEMI } from '../theme/semiDarkTheme';
@@ -36,8 +38,12 @@ import { MODERN_SPACE } from '../theme/modernLayout';
 import { appStyles as styles } from '../styles/appStyles';
 import { FadeSlideIn } from '../components/ui/FadeSlideIn';
 import { GlassCard } from '../components/ui/GlassCard';
+import { GlassPanel } from '../components/ui/GlassPanel';
+import { GlassButton } from '../components/GlassButton';
 import { GoldGradientSurface, goldGradientActiveTextStyle } from '../components/GoldGradientSurface';
 import { NavyGradientSegmentTabs } from '../components/NavyGradientSegmentTabs';
+import { GLASS_BUTTON } from '../theme/glassButton';
+import { GLASS_PANEL, glassWebBackdropStyle } from '../theme/glassPanel';
 import { ResultFloatingTabDock } from '../navigation/TabNavigator';
 import {
   DRAW_LOTTERY_RESULT_TYPES,
@@ -69,16 +75,17 @@ const webDatePickerSheetInputStyle: CSSProperties = {
   fontWeight: 700,
   padding: '12px 14px',
   boxSizing: 'border-box',
-  borderRadius: 10,
-  border: '1px solid rgba(212, 175, 55, 0.65)',
-  backgroundColor: 'rgba(15, 23, 42, 0.72)',
+  borderRadius: 12,
+  border: `1px solid ${GLASS_PANEL.borderHairline}`,
+  backgroundColor: GLASS_BUTTON.inputBg,
   color: SEMI.bodyText,
+  ...glassWebBackdropStyle,
 };
 
 export type LotteryResultScreenProps = {
   resultMainScrollRef: RefObject<ScrollView | null>;
-  /** 스크롤 본문 상단 패딩(px). 미전달 시 50 */
-  headerScrollContentPad?: number;
+  /** Collapsible 헤더 scrollY — 미전달 시 화면 내부 Animated.Value 사용 */
+  resultCollapsibleScrollY?: Animated.Value;
   handleResultMainScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
   resultTabBarOpacity: Animated.AnimatedInterpolation<number>;
   resultTabBarTranslateY: Animated.Value;
@@ -120,7 +127,7 @@ export type LotteryResultScreenProps = {
 
 export function LotteryResultScreen({
   resultMainScrollRef,
-  headerScrollContentPad = 50,
+  resultCollapsibleScrollY: resultCollapsibleScrollYProp,
   handleResultMainScroll,
   resultTabBarOpacity,
   resultTabBarTranslateY,
@@ -158,6 +165,18 @@ export function LotteryResultScreen({
   onOpenVietlottHistory,
   resultError,
 }: LotteryResultScreenProps) {
+  const { height: windowHeight } = useWindowDimensions();
+  const internalCollapsibleScrollY = useRef(new Animated.Value(0)).current;
+  const resultCollapsibleScrollY = resultCollapsibleScrollYProp ?? internalCollapsibleScrollY;
+  const onResultMainScrollAnimated = useMemo(
+    () =>
+      Animated.event([{ nativeEvent: { contentOffset: { y: resultCollapsibleScrollY } } }], {
+        useNativeDriver: false,
+        listener: handleResultMainScroll,
+      }),
+    [handleResultMainScroll, resultCollapsibleScrollY],
+  );
+
   const prizeLinesForCell = useCallback(
     (value: unknown): string[] => {
       const rawLines = Array.isArray(value)
@@ -221,27 +240,34 @@ export function LotteryResultScreen({
   return (
     <>
       <SafeAreaView style={styles.safeArea}>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
         <View style={styles.mainShell}>
           <View style={styles.appHeaderFixedWrap} pointerEvents="box-none">
-            <AppHeaderBrand showBranding={false} />
+            <AppHeaderBrand showBranding={false} resultTopShade />
           </View>
-          <ScrollView
+          <CollapsibleStickyBar
+            scrollY={resultCollapsibleScrollY}
+            title={RESULT_SCREEN_CHROME.screenTitle}
+            centerTitle={RESULT_SCREEN_CHROME.centerTitle}
+            onEditPress={onPressSubscribeChange}
+            editAccessibilityLabel="구독 설정 화면으로 이동"
+            leftActionIcon="equalizer"
+            stickyBgMaxOpacity={RESULT_SCREEN_CHROME.stickyBgMaxOpacity}
+            fixedTopTitle={RESULT_SCREEN_CHROME.fixedTopTitle}
+          />
+          <Animated.ScrollView
             ref={resultMainScrollRef}
-            style={styles.mainScroll}
+            style={[styles.mainScroll, styles.collapsibleScreenScrollHost]}
             keyboardShouldPersistTaps="handled"
-            onScroll={handleResultMainScroll}
+            onScroll={onResultMainScrollAnimated}
             scrollEventThrottle={16}
             contentContainerStyle={[
-              styles.resultScrollContent,
-              {
-                paddingTop: headerScrollContentPad,
-                paddingBottom: 128,
-              },
+              styles.collapsibleScreenScrollContent,
+              { paddingTop: getAppHeaderScrollContentPaddingTop(windowHeight) },
             ]}
           >
-            <View style={[styles.resultScrollBody, { zIndex: 3 }]}>
-          <View style={styles.resultSection}>
+            <View style={[appStyles.collapsibleScrollBody, appStyles.resultScrollBody]}>
+          <GlassPanel style={styles.resultSection}>
             <Text style={styles.resultSectionTitle}>표시 성·추첨일 / Tinh • Ngay</Text>
             <View style={styles.dateRow}>
               <Pressable
@@ -321,12 +347,13 @@ export function LotteryResultScreen({
                       }}
                     />
                   )}
-                  <Pressable
+                  <GlassButton
+                    label="완료"
                     onPress={onCloseResultDatePicker}
-                    style={[styles.datePickerDone, styles.datePickerDoneInSheet]}
-                  >
-                    <Text style={styles.datePickerDoneText}>완료</Text>
-                  </Pressable>
+                    variant="secondary"
+                    fullWidth
+                    style={styles.datePickerDoneInSheet}
+                  />
                 </View>
               </View>
             </Modal>
@@ -361,9 +388,9 @@ export function LotteryResultScreen({
                             resultBrowseScope === 'region' && resultBrowseRegion === region.key
                           }
                           onPress={() => onPickBrowseRegion(region.key)}
-                          borderRadius={12}
-                          paddingVertical={12}
-                          paddingHorizontal={14}
+                          borderRadius={16}
+                          paddingVertical={14}
+                          paddingHorizontal={16}
                           style={styles.provincePickerRegionRow}
                         >
                           <Text
@@ -387,9 +414,9 @@ export function LotteryResultScreen({
                               key={`${region.key}-${province}`}
                               active={active}
                               onPress={() => onPickBrowseProvince(region.key, province)}
-                              borderRadius={10}
-                              paddingVertical={12}
-                              paddingHorizontal={14}
+                              borderRadius={14}
+                              paddingVertical={14}
+                              paddingHorizontal={16}
                               style={styles.provincePickerRow}
                             >
                               <Text
@@ -407,19 +434,20 @@ export function LotteryResultScreen({
                       </View>
                     ))}
                   </ScrollView>
-                  <Pressable
+                  <GlassButton
+                    label="닫기"
                     onPress={onCloseProvincePicker}
-                    style={[styles.datePickerDone, styles.provinceSheetCloseBtn]}
-                  >
-                    <Text style={styles.datePickerDoneText}>닫기</Text>
-                  </Pressable>
+                    variant="secondary"
+                    fullWidth
+                    style={styles.provinceSheetCloseBtn}
+                  />
                 </View>
               </View>
             </Modal>
-          </View>
+          </GlassPanel>
 
           <View style={styles.resultTraditionalShell}>
-            <View style={[styles.resultSection, styles.resultTraditionalCard]}>
+            <GlassPanel style={[styles.resultSection, styles.resultTraditionalCard]}>
               <Text style={styles.resultSectionTitle}>전통 복권 / Xo so kien thiet</Text>
               {!isLoadingResults && traditionalRows.length > 0 ? (
                 <NavyGradientSegmentTabs
@@ -437,7 +465,6 @@ export function LotteryResultScreen({
               ) : traditionalColumns.length === 0 ? (
                 <Text style={styles.emptyLotteryText}>결과를 준비 중입니다.</Text>
               ) : null}
-            </View>
             {!isLoadingResults && traditionalColumns.length > 0 ? (
               <View style={styles.traditionalTableBleed}>
                 {resultBrowseScope === 'province' ? (
@@ -528,14 +555,11 @@ export function LotteryResultScreen({
                 )}
               </View>
             ) : null}
+            </GlassPanel>
           </View>
 
-          <View style={styles.resultSection}>
+          <GlassPanel style={styles.resultSection}>
             <Text style={styles.resultSectionTitle}>추첨식 복권 / Vietlott</Text>
-            <Text style={styles.resultSectionCaption}>
-              기준 추첨일은 베트남 오늘({isoToDdMmYyyy(vnTodayIso())})이며 달력 선택과 무관합니다. 해당일 데이터가 없으면 DB에
-              있는 가장 최근 회차를 보여 줍니다.
-            </Text>
             {isLoadingResults ? (
               <ActivityIndicator size="large" color="#d1d5db" style={styles.loader} />
             ) : selectedLotteries.length === 0 ? (
@@ -696,7 +720,7 @@ export function LotteryResultScreen({
                 );
               })
             )}
-          </View>
+          </GlassPanel>
 
           <LotteryResultBannerAd />
 
@@ -708,20 +732,8 @@ export function LotteryResultScreen({
             </FadeSlideIn>
           )}
 
-          <View style={styles.resultSubscriptionChangeRow}>
-            <Pressable
-              onPress={onPressSubscribeChange}
-              style={styles.subscriptionChangeBtn}
-              hitSlop={12}
-              accessibilityRole="button"
-              accessibilityLabel="구독 변경, 구독 화면으로 이동"
-            >
-              <Text style={styles.subscriptionChangeBtnText}>구독 변경</Text>
-            </Pressable>
-          </View>
-
             </View>
-        </ScrollView>
+        </Animated.ScrollView>
         <ResultFloatingTabDock
           resultTabBarOpacity={resultTabBarOpacity}
           resultTabBarTranslateY={resultTabBarTranslateY}

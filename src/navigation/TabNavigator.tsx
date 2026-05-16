@@ -1,15 +1,14 @@
 import { Animated, type StyleProp, type ViewStyle } from 'react-native';
-import { ResultBottomTabBar, resultBottomTabBarChromeStyles } from '../components/ResultBottomTabBar';
-import { appStyles as styles } from '../styles/appStyles';
+import type { AppTabKey } from '../components/FloatingGlassTabBar';
+import { AppFloatingTabDock } from './AppFloatingTabDock';
 
 type Props = {
   resultTabBarOpacity: Animated.AnimatedInterpolation<number>;
   resultTabBarTranslateY: Animated.Value;
-  activeTab: 'home' | 'dream' | 'user';
+  activeTab: AppTabKey;
   onPressHome: () => void;
   onPressDream: () => void;
   onPressUser: () => void;
-  /** 하단 독 전체에 추가 스타일 */
   shellStyle?: StyleProp<ViewStyle>;
 };
 
@@ -23,24 +22,14 @@ export function ResultFloatingTabDock({
   shellStyle,
 }: Props) {
   return (
-    <Animated.View
-      pointerEvents="box-none"
-      style={[
-        styles.resultBottomTabDock,
-        resultBottomTabBarChromeStyles.shell,
-        shellStyle,
-        {
-          opacity: resultTabBarOpacity,
-          transform: [{ translateY: resultTabBarTranslateY }],
-        },
-      ]}
-    >
-      <ResultBottomTabBar
-        activeTab={activeTab}
-        onPressHome={onPressHome}
-        onPressDream={onPressDream}
-        onPressUser={onPressUser}
-      />
-    </Animated.View>
+    <AppFloatingTabDock
+      activeTab={activeTab}
+      onPressHome={onPressHome}
+      onPressDream={onPressDream}
+      onPressUser={onPressUser}
+      shellStyle={shellStyle}
+      opacity={resultTabBarOpacity}
+      translateY={resultTabBarTranslateY}
+    />
   );
 }

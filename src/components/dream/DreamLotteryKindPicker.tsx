@@ -3,8 +3,10 @@ import type { DreamLotteryKind, DreamLotteryOptionRow } from '../../lib/dreamFor
 import { DREAM_LOTTERY_OPTIONS } from '../../lib/dreamFortune';
 import {
   NavyGradientSelectChip,
-  goldGradientActiveMutedTextStyle,
-  goldGradientActiveTextStyle,
+  glassChipActiveMutedTextStyle,
+  glassChipActiveTextStyle,
+  glassChipIdleMutedTextStyle,
+  glassChipIdleTextStyle,
 } from '../NavyGradientSelectChip';
 import { SEMI } from '../../theme/semiDarkTheme';
 
@@ -28,14 +30,32 @@ export function DreamLotteryKindPicker({ value, onChange, options }: Props) {
               key={opt.kind}
               active={active}
               onPress={() => onChange(opt.kind)}
-              borderRadius={14}
-              paddingVertical={10}
-              paddingHorizontal={10}
               style={styles.chip}
             >
-              <Text style={[styles.chipTitle, active && goldGradientActiveTextStyle()]}>{opt.labelKo}</Text>
-              <Text style={[styles.chipSub, active && goldGradientActiveMutedTextStyle()]}>{opt.labelVi}</Text>
-              <Text style={[styles.chipHint, active && goldGradientActiveMutedTextStyle()]}>{opt.hint}</Text>
+              <Text
+                style={[
+                  styles.chipTitle,
+                  active ? glassChipActiveTextStyle() : glassChipIdleTextStyle(),
+                ]}
+              >
+                {opt.labelKo}
+              </Text>
+              <Text
+                style={[
+                  styles.chipSub,
+                  active ? glassChipActiveMutedTextStyle() : glassChipIdleMutedTextStyle(),
+                ]}
+              >
+                {opt.labelVi}
+              </Text>
+              <Text
+                style={[
+                  styles.chipHint,
+                  active ? glassChipActiveMutedTextStyle() : glassChipIdleMutedTextStyle(),
+                ]}
+              >
+                {opt.hint}
+              </Text>
             </NavyGradientSelectChip>
           );
         })}
@@ -57,7 +77,7 @@ const styles = StyleSheet.create({
     flexBasis: '47%',
     flexGrow: 1,
   },
-  chipTitle: { fontSize: 14, fontWeight: '900', color: SEMI.bodyText },
-  chipSub: { fontSize: 11, fontWeight: '700', color: SEMI.bodyMuted, marginTop: 2 },
-  chipHint: { fontSize: 10, fontWeight: '600', color: SEMI.bodyMuted, marginTop: 4 },
+  chipTitle: { fontSize: 14, lineHeight: 20 },
+  chipSub: { fontSize: 11, marginTop: 4, lineHeight: 16 },
+  chipHint: { fontSize: 10, marginTop: 6, lineHeight: 14 },
 });

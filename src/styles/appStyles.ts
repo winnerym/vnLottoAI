@@ -1,5 +1,7 @@
 import { Platform, StyleSheet } from 'react-native';
-import { BUTTON_GRADIENT, BUTTON_GRADIENT_TEXT } from '../theme/buttonGradient';
+import { GLASS_BUTTON } from '../theme/glassButton';
+import { glassFieldStyles } from '../theme/glassField';
+import { GLASS_PANEL, glassWebBackdropStyle } from '../theme/glassPanel';
 import { MODERN_SPACE } from '../theme/modernLayout';
 import { SEMI, semiCardShadow } from '../theme/semiDarkTheme';
 
@@ -40,22 +42,38 @@ export const appStyles = StyleSheet.create({
   resultScrollContent: {
     flexGrow: 1,
   },
-  resultScrollBody: {
+  /** Collapsible 헤더(복권결과·추첨식 히스토리) — 스크롤 호스트 */
+  collapsibleScreenScrollHost: {
+    flex: 1,
+    minHeight: 0,
+  },
+  /** Collapsible 헤더 — 스크롤 contentContainer (좌우 여백은 여기만) */
+  collapsibleScreenScrollContent: {
     paddingHorizontal: MODERN_SPACE.screenX,
+    paddingTop: 50,
+    paddingBottom: 128,
+    flexGrow: 1,
+  },
+  /** CollapsibleHeroTitle 래퍼 */
+  collapsibleListHeaderRoot: {
+    paddingBottom: 4,
+  },
+  /** Collapsible 스크롤 본문 — 좌우 여백은 `collapsibleScreenScrollContent`만 (중복 padding 금지) */
+  collapsibleScrollBody: {
+    paddingHorizontal: 0,
     paddingTop: 0,
-    paddingBottom: MODERN_SPACE.screenBottom,
     gap: MODERN_SPACE.sectionGap,
+    zIndex: 3,
+  },
+  resultScrollBody: {
+    paddingBottom: MODERN_SPACE.screenBottom,
   },
   welcomeScrollContent: {
     flexGrow: 1,
     justifyContent: 'flex-start',
   },
   welcomeScrollBody: {
-    paddingHorizontal: MODERN_SPACE.screenX,
-    /** 상단은 `welcomeHeaderScrollPad`로 고양이 헤더 하단에서 본문 시작 */
-    paddingTop: 0,
     paddingBottom: 12,
-    gap: MODERN_SPACE.sectionGap,
   },
   heroCard: {
     backgroundColor: 'transparent',
@@ -111,18 +129,29 @@ export const appStyles = StyleSheet.create({
   regionChipLabel: {
     color: SEMI.bodyText,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
+    letterSpacing: 0.35,
     textAlign: 'center',
   },
   chipWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    width: '100%',
+    alignSelf: 'stretch',
     gap: 10,
+  },
+  provinceChipRow: {
+    flexDirection: 'row',
+    width: '100%',
+    alignSelf: 'stretch',
+  },
+  provinceChipCellFlex: {
+    flex: 1,
+    minWidth: 0,
   },
   chipText: {
     color: SEMI.bodyText,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
+    letterSpacing: 0.35,
     textAlign: 'center',
   },
   helperText: {
@@ -138,13 +167,32 @@ export const appStyles = StyleSheet.create({
   lotteryOptionChip: {
     width: '100%',
   },
-  lotteryText: {
-    color: SEMI.bodyText,
-    fontSize: 16,
-    fontWeight: '700',
+  lotteryChipContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    width: '100%',
   },
-  lotteryTextActive: {
-    color: SEMI.bodyText,
+  lotteryCheck: {
+    marginTop: 1,
+    flexShrink: 0,
+  },
+  lotteryCheckPlaceholder: {
+    width: 14,
+    height: 14,
+    flexShrink: 0,
+  },
+  lotteryOptionLogo: {
+    width: 40,
+    height: 40,
+    borderRadius: 8,
+    backgroundColor: GLASS_BUTTON.inputBg,
+    flexShrink: 0,
+  },
+  lotteryText: {
+    fontSize: 15,
+    lineHeight: 22,
+    flex: 1,
   },
   summaryCard: {
     borderRadius: 0,
@@ -170,27 +218,6 @@ export const appStyles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     marginTop: 8,
-  },
-  /** 결과 화면 — 스크롤 하단, 우측 정렬 */
-  resultSubscriptionChangeRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    marginTop: 28,
-    marginBottom: 4,
-  },
-  subscriptionChangeBtn: {
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: SEMI.goldStrong,
-    backgroundColor: SEMI.luckRedSoft,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-  },
-  subscriptionChangeBtnText: {
-    color: SEMI.luckRed,
-    fontSize: 13,
-    fontWeight: '800',
   },
   resultContainer: {
     paddingTop: MODERN_SPACE.screenTop,
@@ -218,15 +245,10 @@ export const appStyles = StyleSheet.create({
     letterSpacing: SEMI.letterSpacingBody,
   },
   resultSection: {
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: SEMI.cardBorder,
-    backgroundColor: SEMI.cardBg,
     paddingVertical: 16,
     paddingHorizontal: 16,
     gap: 12,
     marginBottom: 4,
-    ...semiCardShadow,
   },
   resultTraditionalShell: {
     marginBottom: 4,
@@ -243,6 +265,8 @@ export const appStyles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '800',
     letterSpacing: SEMI.letterSpacingTitle,
+    lineHeight: 24,
+    zIndex: 2,
   },
   resultSectionCaption: {
     color: SEMI.bodyMuted,
@@ -289,7 +313,11 @@ export const appStyles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: SEMI.cardBg,
+    backgroundColor: GLASS_PANEL.bg,
+    ...Platform.select({
+      web: glassWebBackdropStyle,
+      default: {},
+    }),
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
     borderTopWidth: 2,
@@ -368,16 +396,10 @@ export const appStyles = StyleSheet.create({
   },
   dateInput: {
     flex: 1,
-    backgroundColor: SEMI.cardBg,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: SEMI.cardBorder,
+    ...glassFieldStyles.input,
     color: SEMI.bodyText,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
     fontWeight: '700',
     justifyContent: 'center',
-    minHeight: 44,
   },
   dateInputWebOuter: {
     paddingHorizontal: 0,
@@ -416,20 +438,6 @@ export const appStyles = StyleSheet.create({
     fontSize: 16,
     textAlign: 'center',
   },
-  datePickerDone: {
-    alignSelf: 'center',
-    marginTop: 4,
-    paddingVertical: 12,
-    paddingHorizontal: 36,
-    borderRadius: 12,
-    backgroundColor: 'rgba(212, 175, 55, 0.18)',
-    borderWidth: 1,
-    borderColor: SEMI.cardBorder,
-  },
-  datePickerDoneText: {
-    color: SEMI.bodyText,
-    fontWeight: '800',
-  },
   tableWrap: {
     borderRadius: 0,
     overflow: 'hidden',
@@ -438,16 +446,16 @@ export const appStyles = StyleSheet.create({
     alignSelf: 'stretch',
   },
   tableHeaderRow: {
-    backgroundColor: '#ffffff',
+    backgroundColor: GLASS_PANEL.tableHeaderBg,
   },
   tableRow: {
     flexDirection: 'row',
-    backgroundColor: '#ffffff',
+    backgroundColor: GLASS_PANEL.tableRowBg,
     borderBottomWidth: 1,
-    borderBottomColor: '#e5e7eb',
+    borderBottomColor: 'rgba(15, 23, 42, 0.08)',
   },
   tableRowAlt: {
-    backgroundColor: '#f1f5f9',
+    backgroundColor: GLASS_PANEL.tableRowAltBg,
   },
   tableHeaderCell: {
     color: '#111827',
@@ -542,15 +550,14 @@ export const appStyles = StyleSheet.create({
     flexShrink: 0,
   },
   lotteryResultCard: {
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: SEMI.cardBorder,
-    backgroundColor: SEMI.cardBg,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth + 0.5,
+    borderColor: GLASS_PANEL.border,
+    backgroundColor: GLASS_PANEL.bg,
     paddingVertical: 14,
     paddingHorizontal: 12,
     gap: 10,
     marginBottom: 12,
-    ...semiCardShadow,
   },
   lotteryHistoryLink: {
     flexShrink: 0,
@@ -606,7 +613,7 @@ export const appStyles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 6,
-    backgroundColor: SEMI.cardBg,
+    backgroundColor: GLASS_BUTTON.inputBg,
   },
   ballRow: {
     flexDirection: 'row',
@@ -776,13 +783,7 @@ export const appStyles = StyleSheet.create({
   traditionalHistoryCheckTextInput: {
     flex: 7,
     minWidth: 0,
-    minHeight: 48,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(15, 23, 42, 0.2)',
-    backgroundColor: '#ffffff',
+    ...glassFieldStyles.inputLg,
     color: '#111827',
     fontSize: 16,
     fontWeight: '700',
@@ -790,27 +791,10 @@ export const appStyles = StyleSheet.create({
   traditionalHistoryCheckCta: {
     flex: 3,
     minWidth: 0,
-    minHeight: 48,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  traditionalHistoryCheckCtaInner: {
-    flex: 1,
-    minHeight: 48,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignSelf: 'stretch',
   },
   traditionalHistoryCheckCtaDisabled: {
     opacity: 0.42,
-  },
-  traditionalHistoryCheckCtaText: {
-    color: BUTTON_GRADIENT_TEXT.onGradient,
-    fontSize: 15,
-    fontWeight: '800',
   },
   traditionalHistoryCheckSummary: {
     color: SEMI.goldTextOnWhite,

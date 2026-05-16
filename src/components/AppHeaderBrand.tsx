@@ -2,10 +2,7 @@ import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native
 import { LinearGradient } from 'expo-linear-gradient';
 import { SEMI } from '../theme/semiDarkTheme';
 
-/**
- * 상단 배경 고양이 이미지 — `assets/header-cat-bg.png`에 원하는 사진을 두면 됩니다.
- * (저장소에는 기본으로 golden-ai-cat 복사본이 들어 있으며, 언제든지 같은 파일명으로 덮어쓰면 됩니다.)
- */
+/** 상단 대표 헤더 배너 — `assets/header-cat-bg.png` (AI 복권 마네키 고양이) */
 const HEADER_CAT_BG = require('../../assets/header-cat-bg.png');
 
 /** 헤더 영역 높이(스크롤 본문 겹침 계산과 동일해야 함) */
@@ -25,9 +22,9 @@ export function getAppHeaderScrollContentPaddingTop(screenHeight: number): numbe
   return getAppHeaderHeight(screenHeight) - getAppHeaderContentLift(screenHeight);
 }
 
-/** 구독(웰컴) 화면: 본문이 고양이 헤더 이미지가 끝나는 높이(하단)부터 이어지도록 */
+/** 구독 설정 화면: 스크롤 본문이 고양이 발밑(헤더 하단 ~82%)부터 시작 */
 export function getAppHeaderScrollContentPaddingTopWelcome(screenHeight: number): number {
-  return getAppHeaderHeight(screenHeight);
+  return Math.round(getAppHeaderHeight(screenHeight) * 0.82);
 }
 
 type AppHeaderBrandProps = {
@@ -36,13 +33,15 @@ type AppHeaderBrandProps = {
    * 복권 결과 화면 등에서 사용.
    */
   showBranding?: boolean;
+  /** 복권결과 — 상단 깊은 남색→투명 그라데이션(마스코트 얼굴 위 가독성) */
+  resultTopShade?: boolean;
 };
 
 /**
  * 상단: 전체 배경 이미지 + 아래로 갈수록 흰색으로 옅어지는 그라데이션,
  * (선택) 그 위에 앱 타이틀·태그라인.
  */
-export function AppHeaderBrand({ showBranding = true }: AppHeaderBrandProps) {
+export function AppHeaderBrand({ showBranding = true, resultTopShade = false }: AppHeaderBrandProps) {
   const { height } = useWindowDimensions();
   const headerH = getAppHeaderHeight(height);
   /** 타이틀·태그라인이 헤더 이미지 세로 중간쯤부터 보이도록 */
@@ -58,6 +57,19 @@ export function AppHeaderBrand({ showBranding = true }: AppHeaderBrandProps) {
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       />
+      {resultTopShade ? (
+        <LinearGradient
+          colors={[
+            'rgba(0, 5, 18, 0.78)',
+            'rgba(0, 10, 24, 0.62)',
+            'rgba(0, 8, 24, 0.42)',
+            'transparent',
+          ]}
+          locations={[0, 0.32, 0.62, 1]}
+          style={[styles.topDarkShade, { height: Math.round(headerH * 0.58) }]}
+          pointerEvents="none"
+        />
+      ) : null}
       <LinearGradient
         colors={[
           'rgba(255,255,255,0)',
@@ -93,6 +105,13 @@ const styles = StyleSheet.create({
   },
   fadeOverlay: {
     ...StyleSheet.absoluteFillObject,
+  },
+  topDarkShade: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 2,
   },
   content: {
     ...StyleSheet.absoluteFillObject,

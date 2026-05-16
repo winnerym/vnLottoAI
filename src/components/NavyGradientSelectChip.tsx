@@ -2,6 +2,10 @@ import type { ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import {
   GoldGradientSurface,
+  glassChipActiveMutedTextStyle,
+  glassChipActiveTextStyle,
+  glassChipIdleMutedTextStyle,
+  glassChipIdleTextStyle,
   goldGradientActiveMutedTextStyle,
   goldGradientActiveTextStyle,
 } from './GoldGradientSurface';
@@ -17,14 +21,14 @@ type Props = {
   accessibilityLabel?: string;
 };
 
-/** 탭·칩형 단일 선택 — 활성 시 네이비 그라데이션 */
+/** 탭·칩형 단일 선택 — 글래스모피즘 */
 export function NavyGradientSelectChip({
   active,
   onPress,
   children,
-  borderRadius = 14,
-  paddingVertical = 10,
-  paddingHorizontal = 10,
+  borderRadius = 16,
+  paddingVertical = 14,
+  paddingHorizontal = 16,
   style,
   accessibilityLabel,
 }: Props) {
@@ -45,4 +49,11 @@ export function NavyGradientSelectChip({
   );
 }
 
-export { goldGradientActiveTextStyle, goldGradientActiveMutedTextStyle };
+export {
+  glassChipActiveMutedTextStyle,
+  glassChipActiveTextStyle,
+  glassChipIdleMutedTextStyle,
+  glassChipIdleTextStyle,
+  goldGradientActiveMutedTextStyle,
+  goldGradientActiveTextStyle,
+};

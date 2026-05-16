@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Image,
-  Platform,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
-  View,
   useWindowDimensions,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
 import type { Session } from '@supabase/supabase-js';
 import { sanitizeStoredAuthSession, supabase } from '../lib/supabase';
 import { LUCKY_BALL_COLORS } from '../lib/dreamFortune';
@@ -21,12 +21,17 @@ import {
   getJournalRecommendSnapshot,
 } from '../lib/dreamsRepository';
 import { AppHeaderBrand, getAppHeaderScrollContentPaddingTop } from '../components/AppHeaderBrand';
-import { ScreenHeaderWithBack } from '../components/ScreenHeaderWithBack';
-import { SEMI, semiCardShadow } from '../theme/semiDarkTheme';
+import { CollapsibleStickyBar } from '../components/CollapsibleScrollHeader';
+import { JOURNAL_SCREEN_CHROME } from '../navigation/resultScreenChrome';
+import { appStyles } from '../styles/appStyles';
+import { GlassPanel } from '../components/ui/GlassPanel';
+import { GLASS_BUTTON } from '../theme/glassButton';
+import { SEMI } from '../theme/semiDarkTheme';
 
 export type MyDreamJournalScreenProps = {
   session: Session | null;
   onBack: () => void;
+  onMainScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
 };
 
 function formatDreamDate(iso: string): string {
@@ -41,13 +46,21 @@ function formatDreamDate(iso: string): string {
   }
 }
 
-export function MyDreamJournalScreen({ session, onBack }: MyDreamJournalScreenProps) {
+export function MyDreamJournalScreen({ session, onBack, onMainScroll }: MyDreamJournalScreenProps) {
+  const { height: windowHeight } = useWindowDimensions();
   const [rows, setRows] = useState<DreamJournalRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { height: windowHeight } = useWindowDimensions();
-  const headerScrollPad = getAppHeaderScrollContentPaddingTop(windowHeight);
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const onScroll = useMemo(
+    () =>
+      Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+        useNativeDriver: false,
+        listener: onMainScroll,
+      }),
+    [onMainScroll, scrollY],
+  );
 
   const userId = session?.user?.id;
 
@@ -90,28 +103,31 @@ export function MyDreamJournalScreen({ session, onBack }: MyDreamJournalScreenPr
     ) : undefined;
 
   return (
-    <View style={styles.safeArea}>
-      <StatusBar style="dark" />
       <View style={styles.shellRelative}>
-        <View style={styles.appHeaderFixedWrap} pointerEvents="box-none">
-          <AppHeaderBrand />
+        <View style={appStyles.appHeaderFixedWrap} pointerEvents="box-none">
+          <AppHeaderBrand showBranding={false} resultTopShade />
         </View>
-        <ScrollView
-          style={styles.mainScroll}
+        <CollapsibleStickyBar
+          scrollY={scrollY}
+          title={JOURNAL_SCREEN_CHROME.screenTitle}
+          onBackPress={onBack}
+          backAccessibilityLabel="이전 화면으로 돌아가기"
+          centerTitle={JOURNAL_SCREEN_CHROME.centerTitle}
+          stickyBgMaxOpacity={JOURNAL_SCREEN_CHROME.stickyBgMaxOpacity}
+          fixedTopTitle={JOURNAL_SCREEN_CHROME.fixedTopTitle}
+        />
+        <Animated.ScrollView
+          style={[appStyles.mainScroll, appStyles.collapsibleScreenScrollHost]}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.scrollContent, { paddingTop: headerScrollPad }]}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          contentContainerStyle={[
+            appStyles.collapsibleScreenScrollContent,
+            { paddingTop: getAppHeaderScrollContentPaddingTop(windowHeight) },
+          ]}
           refreshControl={scrollRefresh}
         >
-          <View style={styles.bodyBelowHeader}>
-          <ScreenHeaderWithBack
-            onBack={onBack}
-            title="나의 행운번호 기록"
-            subtitle={
-              session?.user ? 'Lich su so may man — moi nhat truoc' : undefined
-            }
-            accessibilityLabel="이전 화면으로 돌아가기"
-          />
-
+          <View style={[appStyles.collapsibleScrollBody, appStyles.resultScrollBody]}>
           {!session?.user ? (
             <View style={styles.centerBox}>
               <Text style={styles.emptyGlyph}>✦</Text>
@@ -142,10 +158,10 @@ export function MyDreamJournalScreen({ session, onBack }: MyDreamJournalScreenPr
                   const snap = getJournalRecommendSnapshot(row);
                   const texts = getDreamJournalTexts(row);
                   return (
-                    <View key={row.id} style={styles.card}>
+                    <GlassPanel key={row.id} style={appStyles.resultSection}>
                       <View style={styles.cardAccent} />
                       {row.image_url ? (
-                        <View style={styles.cardHeroWrap}>
+                        <View style={styles.cardHeroBleed}>
                           <Image
                             source={{ uri: row.image_url }}
                             style={styles.cardHeroImage}
@@ -153,7 +169,7 @@ export function MyDreamJournalScreen({ session, onBack }: MyDreamJournalScreenPr
                           />
                         </View>
                       ) : null}
-                      <View style={styles.cardInner}>
+                      <View style={styles.cardContent}>
                         <View style={styles.inputBlockTop}>
                           <Text style={styles.blockLabelMuted}>입력한 꿈 / Nội dung</Text>
                           <Text style={styles.dreamSnippetTop}>{row.dream_content.trim()}</Text>
@@ -215,58 +231,28 @@ export function MyDreamJournalScreen({ session, onBack }: MyDreamJournalScreenPr
                           ) : null}
                         </View>
                       </View>
-                    </View>
+                    </GlassPanel>
                   );
                 })
               )}
             </>
           )}
         </View>
-      </ScrollView>
+        </Animated.ScrollView>
       </View>
-    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: SEMI.bodyBg,
-  },
   shellRelative: {
     flex: 1,
     position: 'relative',
-  },
-  appHeaderFixedWrap: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 0,
-    ...Platform.select({ android: { elevation: 0 }, default: {} }),
-  },
-  mainScroll: {
-    flex: 1,
-    position: 'relative',
-    zIndex: 1,
-    backgroundColor: 'transparent',
-    ...Platform.select({ android: { elevation: 4 }, default: {} }),
-  },
-  bodyBelowHeader: {
-    zIndex: 3,
-    gap: 22,
-    /** 상단 이미지는 풀블리드 — 본문만 구독 화면과 동일 여백 */
-    paddingHorizontal: 20,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingBottom: 36,
   },
   centerBox: {
     minHeight: 200,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 28,
+    paddingHorizontal: 0,
     paddingVertical: 32,
     gap: 10,
   },
@@ -310,27 +296,24 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     letterSpacing: SEMI.letterSpacingBody,
   },
-  card: {
-    borderRadius: 20,
-    overflow: 'hidden',
-    backgroundColor: SEMI.cardBg,
-    borderWidth: 1,
-    borderColor: SEMI.cardBorder,
-    ...semiCardShadow,
-  },
   cardAccent: {
     height: 3,
+    marginHorizontal: -16,
+    marginTop: -16,
+    marginBottom: 12,
     backgroundColor: SEMI.gold,
     opacity: 0.9,
   },
-  cardInner: {
-    padding: 16,
+  cardContent: {
     gap: 10,
   },
-  cardHeroWrap: {
-    width: '100%',
+  /** resultSection 패딩 안쪽 — 이미지는 카드 가로 전체(복권결과 섹션과 동일 외곽선) */
+  cardHeroBleed: {
+    marginHorizontal: -16,
+    marginBottom: 12,
     aspectRatio: 16 / 9,
-    backgroundColor: SEMI.bodyBg,
+    overflow: 'hidden',
+    backgroundColor: GLASS_BUTTON.inputBg,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: SEMI.cardBorder,
   },

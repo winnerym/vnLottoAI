@@ -1,6 +1,23 @@
-import { ActivityIndicator, Image, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useRef } from 'react';
+import {
+  Animated,
+  Image,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { AppHeaderBrand, getAppHeaderScrollContentPaddingTop } from '../components/AppHeaderBrand';
+import { CollapsibleStickyBar } from '../components/CollapsibleScrollHeader';
+import { GlassButton } from '../components/GlassButton';
+import { GlassCard } from '../components/ui/GlassCard';
+import { ACCOUNT_SCREEN_CHROME } from '../navigation/resultScreenChrome';
+import { appStyles } from '../styles/appStyles';
 import { SEMI } from '../theme/semiDarkTheme';
-import { ScreenHeaderWithBack } from '../components/ScreenHeaderWithBack';
 
 export type UserAccountScreenProps = {
   onBack: () => void;
@@ -12,6 +29,7 @@ export type UserAccountScreenProps = {
   onPressGoogle: () => void;
   isGoogleSigningIn: boolean;
   isAuthBootstrapping: boolean;
+  onMainScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
 };
 
 export function UserAccountScreen({
@@ -24,37 +42,81 @@ export function UserAccountScreen({
   onPressGoogle,
   isGoogleSigningIn,
   isAuthBootstrapping,
+  onMainScroll,
 }: UserAccountScreenProps) {
+  const { height: windowHeight } = useWindowDimensions();
   const busy = isGoogleSigningIn || isAuthBootstrapping;
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const onScroll = useMemo(
+    () =>
+      Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+        useNativeDriver: false,
+        listener: onMainScroll,
+      }),
+    [onMainScroll, scrollY],
+  );
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScreenHeaderWithBack onBack={onBack} title="계정" subtitle="로그인 및 프로필" />
-      <View style={styles.body}>
-        <View style={styles.card}>
-          {!!avatarUrl && (
-            <Image source={{ uri: avatarUrl }} style={styles.avatar} accessibilityIgnoresInvertColors />
-          )}
-          <Text style={styles.name}>{displayName || '게스트'}</Text>
-          <Text style={styles.email}>{emailLine}</Text>
-          {!isLoggedIn ? (
-            <Pressable
-              onPress={onPressGoogle}
-              disabled={busy}
-              style={[styles.primaryBtn, busy && styles.btnDisabled]}
-            >
-              {isGoogleSigningIn ? (
-                <ActivityIndicator color={SEMI.onHeader} />
-              ) : (
-                <Text style={styles.primaryBtnText}>Google로 로그인</Text>
-              )}
-            </Pressable>
-          ) : (
-            <Pressable onPress={onPressLogout} style={styles.logoutBtn}>
-              <Text style={styles.logoutText}>로그아웃</Text>
-            </Pressable>
-          )}
+      <StatusBar style="light" />
+      <View style={styles.shell}>
+        <View style={appStyles.appHeaderFixedWrap} pointerEvents="box-none">
+          <AppHeaderBrand showBranding={false} resultTopShade />
         </View>
+        <CollapsibleStickyBar
+          scrollY={scrollY}
+          title={ACCOUNT_SCREEN_CHROME.screenTitle}
+          onBackPress={onBack}
+          backAccessibilityLabel="결과 화면으로 돌아가기"
+          centerTitle={ACCOUNT_SCREEN_CHROME.centerTitle}
+          stickyBgMaxOpacity={ACCOUNT_SCREEN_CHROME.stickyBgMaxOpacity}
+          fixedTopTitle={ACCOUNT_SCREEN_CHROME.fixedTopTitle}
+        />
+        <Animated.ScrollView
+          style={[appStyles.mainScroll, appStyles.collapsibleScreenScrollHost]}
+          keyboardShouldPersistTaps="handled"
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          contentContainerStyle={[
+            appStyles.collapsibleScreenScrollContent,
+            { paddingTop: getAppHeaderScrollContentPaddingTop(windowHeight) },
+          ]}
+        >
+          <View style={styles.body}>
+            <GlassCard style={styles.card}>
+              {!!avatarUrl && (
+                <Image
+                  source={{ uri: avatarUrl }}
+                  style={styles.avatar}
+                  accessibilityIgnoresInvertColors
+                />
+              )}
+              <Text style={styles.name}>{displayName || '게스트'}</Text>
+              <Text style={styles.email}>{emailLine}</Text>
+              {!isLoggedIn ? (
+                <GlassButton
+                  label="Google로 로그인"
+                  onPress={onPressGoogle}
+                  disabled={busy}
+                  loading={isGoogleSigningIn}
+                  variant="primary"
+                  size="lg"
+                  fullWidth
+                  style={styles.btnBlock}
+                />
+              ) : (
+                <GlassButton
+                  label="로그아웃"
+                  onPress={onPressLogout}
+                  variant="destructive"
+                  size="md"
+                  fullWidth
+                  style={styles.btnBlock}
+                />
+              )}
+            </GlassCard>
+          </View>
+        </Animated.ScrollView>
       </View>
     </SafeAreaView>
   );
@@ -62,34 +124,13 @@ export function UserAccountScreen({
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: SEMI.bodyBg },
-  body: { flex: 1, paddingHorizontal: 16, paddingTop: 12 },
+  shell: { flex: 1, position: 'relative' },
+  body: { paddingTop: 0 },
   card: {
-    backgroundColor: SEMI.cardBg,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: SEMI.cardBorder,
-    padding: 20,
     alignItems: 'center',
   },
   avatar: { width: 72, height: 72, borderRadius: 36, marginBottom: 12 },
   name: { fontSize: 20, fontWeight: '800', color: SEMI.bodyText },
   email: { fontSize: 14, color: SEMI.bodyMuted, marginTop: 6, marginBottom: 20 },
-  primaryBtn: {
-    backgroundColor: '#1a73e8',
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-    borderRadius: 12,
-    minWidth: 200,
-    alignItems: 'center',
-  },
-  primaryBtnText: { color: SEMI.onHeader, fontWeight: '800' },
-  btnDisabled: { opacity: 0.6 },
-  logoutBtn: {
-    borderWidth: 1,
-    borderColor: SEMI.luckRed,
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 12,
-  },
-  logoutText: { color: SEMI.luckRed, fontWeight: '800' },
+  btnBlock: { marginTop: 4 },
 });
