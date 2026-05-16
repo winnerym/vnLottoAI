@@ -1,0 +1,29 @@
+/**
+ * 웹 전역 테마 — RN `MYSTIC` / mysticCssVariablesBlock() 과 값 동기화.
+ * Expo Web에서 정적 HTML에 링크하거나, 앱 부트 시 style 태그로 주입해 사용합니다.
+ */
+:root {
+  --bg-dark-navy: #000814;
+  --bg-navy-mid: #000b2e;
+  --bg-radial-center: #001233;
+  --bg-app: #000814;
+  --bg-elevated: #001122;
+  --surface: rgba(0, 14, 36, 0.92);
+  --surface-soft: rgba(0, 18, 52, 0.55);
+  --border-gold: rgba(255, 215, 0, 0.45);
+  --border-gold-strong: #ffd700;
+  --text: #f4f8ff;
+  --text-muted: rgba(226, 232, 255, 0.72);
+  --gold-primary: #ffd700;
+  --gold-light: #fff4a3;
+  --gold-shadow: #8b5e00;
+  --neon-cyan: #00f0ff;
+  --neon-blue: #38bdf8;
+  --neon-glow: rgba(0, 240, 255, 0.55);
+  --aura-blue: rgba(56, 189, 248, 0.35);
+  --star: rgba(255, 255, 255, 0.55);
+  --star-cyan: rgba(0, 240, 255, 0.42);
+  --collar-red: #c41e3a;
+  --luck-red: #dc2626;
+  --luck-red-dim: rgba(220, 38, 38, 0.28);
+}
