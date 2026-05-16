@@ -8,7 +8,7 @@ import {
   glassChipIdleMutedTextStyle,
   glassChipIdleTextStyle,
 } from '../NavyGradientSelectChip';
-import { SEMI } from '../../theme/semiDarkTheme';
+import { appStyles } from '../../styles/appStyles';
 
 type Props = {
   value: DreamLotteryKind;
@@ -21,7 +21,7 @@ export function DreamLotteryKindPicker({ value, onChange, options }: Props) {
   const rows = options && options.length > 0 ? options : DREAM_LOTTERY_OPTIONS;
   return (
     <View style={styles.wrap}>
-      <Text style={styles.label}>복권 종류 / Loai ve so</Text>
+      <Text style={appStyles.resultSectionTitle}>추천 받고 싶은 복권 종류 선택 1개</Text>
       <View style={styles.grid}>
         {rows.map((opt) => {
           const active = value === opt.kind;
@@ -65,13 +65,8 @@ export function DreamLotteryKindPicker({ value, onChange, options }: Props) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { marginTop: 10, gap: 8 },
-  label: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: SEMI.bodyText,
-    letterSpacing: SEMI.letterSpacingBody,
-  },
+  /** 복권결과 `resultSection` — 제목과 라운드 칩 사이 12px */
+  wrap: { gap: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     flexBasis: '47%',

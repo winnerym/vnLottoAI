@@ -14,7 +14,7 @@ type Props = {
 /** 글래스 외곽 박스 — 복권결과 화면과 동일 토큰·블러 */
 export function GlassPanel({ children, style, borderRadius = CARD_RADIUS }: Props) {
   return (
-    <View style={[styles.panel, { borderRadius }, style]}>
+    <View style={[styles.panel, { borderRadius }]}>
       {Platform.OS !== 'web' ? (
         <BlurView
           intensity={GLASS_PANEL.blurIntensity}
@@ -23,7 +23,7 @@ export function GlassPanel({ children, style, borderRadius = CARD_RADIUS }: Prop
           pointerEvents="none"
         />
       ) : null}
-      <View style={styles.children}>{children}</View>
+      <View style={[styles.children, style]}>{children}</View>
     </View>
   );
 }
@@ -40,5 +40,6 @@ const styles = StyleSheet.create({
   children: {
     position: 'relative',
     zIndex: 1,
+    flexDirection: 'column',
   },
 });

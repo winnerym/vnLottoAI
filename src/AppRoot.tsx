@@ -54,7 +54,15 @@ import {
   type DreamLotteryKind,
   type LuckyNumberResponse,
 } from './lib/dreamFortune';
-import { insertDreamRecord, fetchDreamJournalCount } from './lib/dreamsRepository';
+import { insertDreamRecord } from './lib/dreamsRepository';
+import {
+  DREAM_FORTUNE_MIN_LOADING_MS,
+  delay,
+  goldenBellCountAfterSuccess,
+  isMilestoneRewardRequest,
+  loadGoldenBellCount,
+  saveGoldenBellCount,
+} from './lib/goldenBellReward';
 import { LuckRedGradientBall } from './components/LuckRedGradientBall';
 import { DreamDemographicsModal } from './components/DreamDemographicsModal';
 import { AdmobTestBanner } from './components/AdmobTestBanner';
@@ -374,7 +382,9 @@ export function AppRoot() {
   const [isGeneratingLucky, setIsGeneratingLucky] = useState(false);
   const [luckyResult, setLuckyResult] = useState<LuckyNumberResponse | null>(null);
   const [luckyError, setLuckyError] = useState('');
-  const [dreamGaugeFilled, setDreamGaugeFilled] = useState(0);
+  const [goldenBellCount, setGoldenBellCount] = useState(0);
+  const [fortuneSheetVisible, setFortuneSheetVisible] = useState(false);
+  const [fortuneSheetMilestone, setFortuneSheetMilestone] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [isAuthBootstrapping, setIsAuthBootstrapping] = useState(true);
   const [isGoogleSigningIn, setIsGoogleSigningIn] = useState(false);
@@ -448,15 +458,15 @@ export function AppRoot() {
 
   const isLoggedIn = !!session;
   const loggedInEmail = session?.user?.email || '';
-  const refreshDreamGauge = useCallback(async () => {
-    const uid = session?.user?.id;
-    if (!uid) {
-      setDreamGaugeFilled(0);
-      return;
-    }
-    const { count } = await fetchDreamJournalCount(supabase, uid);
-    setDreamGaugeFilled(Math.min(10, count));
+  const refreshGoldenBell = useCallback(async () => {
+    const count = await loadGoldenBellCount(session?.user?.id ?? null);
+    setGoldenBellCount(count);
   }, [session?.user?.id]);
+
+  const closeFortuneSheet = useCallback(() => {
+    setFortuneSheetVisible(false);
+    setFortuneSheetMilestone(false);
+  }, []);
 
   const loggedInProfile = useMemo(() => {
     const user = session?.user;
@@ -526,9 +536,14 @@ export function AppRoot() {
   }, [currentScreen]);
 
   useEffect(() => {
-    if (currentScreen !== 'dream') return;
-    void refreshDreamGauge();
-  }, [currentScreen, refreshDreamGauge]);
+    void refreshGoldenBell();
+  }, [refreshGoldenBell]);
+
+  useEffect(() => {
+    if (currentScreen !== 'dream') {
+      closeFortuneSheet();
+    }
+  }, [currentScreen, closeFortuneSheet]);
 
   useEffect(() => {
     void initMobileAds().catch((e: unknown) => {
@@ -1503,7 +1518,7 @@ export function AppRoot() {
   }, [isBootstrapping, session?.user?.id]);
 
   useEffect(() => {
-    if (!luckyResult) return;
+    if (!luckyResult || isGeneratingLucky || !fortuneSheetVisible) return;
     setRevealedLuckyCount(0);
     luckyCardAnimation.setValue(0);
     luckyBallAnimations.forEach((value) => value.setValue(0));
@@ -1557,7 +1572,14 @@ export function AppRoot() {
       glowLoop.stop();
       clearInterval(revealInterval);
     };
-  }, [luckyResult, luckyBallAnimations, luckyCardAnimation, luckyGlowAnimation]);
+  }, [
+    fortuneSheetVisible,
+    isGeneratingLucky,
+    luckyResult,
+    luckyBallAnimations,
+    luckyCardAnimation,
+    luckyGlowAnimation,
+  ]);
 
   const onPressViewResult = async () => {
     if (isSavingHistory) return;
@@ -1626,10 +1648,17 @@ export function AppRoot() {
       Alert.alert('복권 종류', '선택 가능한 복권 종류를 확인해 주세요.');
       return;
     }
+    const countBefore = goldenBellCount;
+    const milestone = isMilestoneRewardRequest(countBefore);
+
+    setFortuneSheetVisible(true);
+    setFortuneSheetMilestone(milestone);
     setIsGeneratingLucky(true);
     setLuckyError('');
     setLuckyResult(null);
     setRevealedLuckyCount(0);
+    luckyCardAnimation.setValue(0);
+
     try {
       let profileGender: string | undefined;
       let profileBirthDate: string | undefined;
@@ -1647,13 +1676,22 @@ export function AppRoot() {
         if (demo?.birthDate) profileBirthDate = demo.birthDate;
       }
 
-      const response = await generateLuckyNumbersFromDream(dream, dreamLotteryKind, {
-        userId: uidForFortune,
-        dreamImageEnabled,
-        profileGender,
-        profileBirthDate,
-      });
+      const imageEnabledForRequest = milestone ? true : dreamImageEnabled;
+
+      const [response] = await Promise.all([
+        generateLuckyNumbersFromDream(dream, dreamLotteryKind, {
+          userId: uidForFortune,
+          dreamImageEnabled: imageEnabledForRequest,
+          profileGender,
+          profileBirthDate,
+        }),
+        delay(DREAM_FORTUNE_MIN_LOADING_MS),
+      ]);
       setLuckyResult(response);
+
+      const newBellCount = goldenBellCountAfterSuccess(countBefore, milestone);
+      setGoldenBellCount(newBellCount);
+      await saveGoldenBellCount(uidForFortune ?? null, newBellCount);
 
       const userId = uidForFortune;
       if (userId) {
@@ -1664,11 +1702,9 @@ export function AppRoot() {
           lotteryKind: dreamLotteryKind,
         });
         if (saveResult.ok) {
-          showCrossPlatformAlert(
-            '저장 완료',
-            '꿈해몽 결과가 Supabase dreams 테이블에 저장되었습니다.',
-          );
-          void refreshDreamGauge();
+          if (__DEV__) {
+            console.log('[dream] saved to Supabase dreams');
+          }
         } else {
           showCrossPlatformAlert('저장 실패', saveResult.message);
         }
@@ -1684,9 +1720,10 @@ export function AppRoot() {
     dreamInput,
     dreamImageEnabled,
     dreamLotteryKind,
+    goldenBellCount,
+    luckyCardAnimation,
     selectedLotteries,
     session?.user?.id,
-    refreshDreamGauge,
   ]);
 
   const handleDreamDemographicsSave = useCallback(
@@ -2673,7 +2710,10 @@ export function AppRoot() {
           luckyBallAnimations={luckyBallAnimations}
           luckyCardAnimation={luckyCardAnimation}
           luckyGlowAnimation={luckyGlowAnimation}
-          luckGaugeFilled={dreamGaugeFilled}
+          goldenBellCount={goldenBellCount}
+          fortuneSheetVisible={fortuneSheetVisible}
+          fortuneSheetMilestone={fortuneSheetMilestone}
+          onCloseFortuneSheet={closeFortuneSheet}
           onBackToResult={() => setCurrentScreen('result')}
           onPressOpenDreamJournal={() => {
             if (!session?.user) {
@@ -2800,7 +2840,7 @@ export function AppRoot() {
 
         <FadeSlideIn delay={170}>
           <GlassCard style={{ marginBottom: 0 }}>
-          <Text style={styles.sectionTitle}>복권 종류 / Loai ve so</Text>
+          <Text style={styles.resultSectionTitle}>복권 종류 / Loai ve so</Text>
           <Text style={styles.helperText}>조회할 추첨식 복권을 선택하세요.</Text>
           <View style={styles.lotteryWrap}>
             {LOTTERIES.map((lottery) => {

@@ -1,9 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Animated,
   Platform,
-  Pressable,
   SafeAreaView,
   StyleSheet,
   Switch,
@@ -20,15 +18,15 @@ import { GoldGradientCtaButton } from '../components/GoldGradientCtaButton';
 import { GlassButton } from '../components/GlassButton';
 import { GlassPanel } from '../components/ui/GlassPanel';
 import { AppHeaderBrand, getAppHeaderScrollContentPaddingTop } from '../components/AppHeaderBrand';
-import { GLASS_BUTTON } from '../theme/glassButton';
 import { glassFieldPlaceholder, glassFieldStyles } from '../theme/glassField';
-import { GLASS_PANEL } from '../theme/glassPanel';
 import { CollapsibleStickyBar } from '../components/CollapsibleScrollHeader';
 import { appStyles } from '../styles/appStyles';
 import { DREAM_SCREEN_CHROME } from '../navigation/resultScreenChrome';
-import { DreamFortuneResultNumbers } from '../components/dream/DreamFortuneResultNumbers';
 import { DreamLotteryKindPicker } from '../components/dream/DreamLotteryKindPicker';
 import { LuckGaugeTen } from '../components/LuckGaugeTen';
+import { GoldenBellHeaderBadge } from '../components/dream/GoldenBellHeaderBadge';
+import { DreamFortuneBottomSheet } from '../components/dream/DreamFortuneBottomSheet';
+import { GLASS_BUTTON } from '../theme/glassButton';
 import { SEMI } from '../theme/semiDarkTheme';
 
 const DREAM_STORY_PLACEHOLDER =
@@ -43,23 +41,23 @@ export type DreamAnalysisScreenProps = {
   onDreamInputChange: (text: string) => void;
   dreamLotteryKind: DreamLotteryKind;
   onDreamLotteryKindChange: (kind: DreamLotteryKind) => void;
-  /** 전통복권 항상 + 구독 추첨식(없으면 전통만) */
   dreamLotteryPickerOptions: DreamLotteryOptionRow[];
   dreamImageEnabled: boolean;
   onDreamImageEnabledChange: (enabled: boolean) => void;
   onPressGenerate: () => void;
   isGeneratingLucky: boolean;
+  goldenBellCount: number;
+  fortuneSheetVisible: boolean;
+  fortuneSheetMilestone: boolean;
+  onCloseFortuneSheet: () => void;
   luckyError: string;
   luckyResult: LuckyNumberResponse | null;
   revealedLuckyCount: number;
   luckyBallAnimations: Animated.Value[];
   luckyCardAnimation: Animated.Value;
   luckyGlowAnimation: Animated.Value;
-  /** 저장된 AI 행운번호 기록 수(상한 10) — 행운 게이지 */
-  luckGaugeFilled: number;
   onBackToResult: () => void;
   onPressOpenDreamJournal: () => void;
-  /** 하단 탭 바 스크롤 숨김(복권결과와 동일) */
   onMainScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
 };
 
@@ -73,13 +71,16 @@ export function DreamAnalysisScreen({
   onDreamImageEnabledChange,
   onPressGenerate,
   isGeneratingLucky,
+  goldenBellCount,
+  fortuneSheetVisible,
+  fortuneSheetMilestone,
+  onCloseFortuneSheet,
   luckyError,
   luckyResult,
   revealedLuckyCount,
   luckyBallAnimations,
   luckyCardAnimation,
   luckyGlowAnimation,
-  luckGaugeFilled,
   onBackToResult,
   onPressOpenDreamJournal,
   onMainScroll,
@@ -112,6 +113,7 @@ export function DreamAnalysisScreen({
           stickyBgMaxOpacity={DREAM_SCREEN_CHROME.stickyBgMaxOpacity}
           fixedTopTitle={DREAM_SCREEN_CHROME.fixedTopTitle}
         />
+        <GoldenBellHeaderBadge count={goldenBellCount} />
         <Animated.ScrollView
           style={[styles.mainScroll, appStyles.collapsibleScreenScrollHost]}
           keyboardShouldPersistTaps="handled"
@@ -122,133 +124,84 @@ export function DreamAnalysisScreen({
             { paddingTop: getAppHeaderScrollContentPaddingTop(windowHeight) },
           ]}
         >
-          <View style={appStyles.collapsibleScrollBody}>
-            <LuckGaugeTen filledSteps={luckGaugeFilled} />
-          <GlassPanel style={styles.section}>
-            <Text style={styles.helperText}>
-              꿈 내용을 입력한 뒤 복권 종류를 고르면, 해당 규칙에 맞는 행운 번호·해몽을 받아요.
-            </Text>
-            <TextInput
-              value={dreamInput}
-              onChangeText={onDreamInputChange}
-              placeholder={DREAM_STORY_PLACEHOLDER}
-              placeholderTextColor={glassFieldPlaceholder}
-              multiline
-              onFocus={() => setDreamInputFocused(true)}
-              onBlur={() => setDreamInputFocused(false)}
-              style={[styles.dreamInput, dreamInputFocused && styles.dreamInputFocused]}
-            />
-            <DreamLotteryKindPicker
-              value={dreamLotteryKind}
-              onChange={onDreamLotteryKindChange}
-              options={dreamLotteryPickerOptions}
-            />
-            <View style={styles.imageToggleRow}>
-              <View style={styles.imageToggleTextCol}>
-                <Text style={styles.imageToggleTitle}>이미지 생성 / Tao anh</Text>
-                <Text style={styles.imageToggleSub}>
-                  켜면 로그인 시 Imagen 이미지를 만들고 저장해요. 끄면 번호·해몽만 받습니다.
-                </Text>
+          <View style={[appStyles.collapsibleScrollBody, appStyles.resultScrollBody]}>
+            <LuckGaugeTen filledSteps={goldenBellCount} />
+            <GlassPanel style={appStyles.resultSection}>
+              <Text style={appStyles.resultSectionTitle}>
+                어제밤 꿈,오늘 있었던일, 희망사항 등을 적어 행운의 번호를 추천받으세요~
+              </Text>
+              <TextInput
+                value={dreamInput}
+                onChangeText={onDreamInputChange}
+                placeholder={DREAM_STORY_PLACEHOLDER}
+                placeholderTextColor={glassFieldPlaceholder}
+                multiline
+                onFocus={() => setDreamInputFocused(true)}
+                onBlur={() => setDreamInputFocused(false)}
+                style={[styles.dreamInput, dreamInputFocused && styles.dreamInputFocused]}
+              />
+              <DreamLotteryKindPicker
+                value={dreamLotteryKind}
+                onChange={onDreamLotteryKindChange}
+                options={dreamLotteryPickerOptions}
+              />
+              <View style={styles.imageToggleRow}>
+                <View style={styles.imageToggleTextCol}>
+                  <Text style={styles.imageToggleTitle}>이미지 생성 / Tao anh</Text>
+                  <Text style={styles.imageToggleSub}>
+                    켜면 로그인 시 Imagen 이미지를 만들고 저장해요. 10번 채우면 AI 부적 이미지를 드려요.
+                  </Text>
+                </View>
+                <Switch
+                  accessibilityLabel="이미지 생성"
+                  value={dreamImageEnabled}
+                  onValueChange={onDreamImageEnabledChange}
+                  trackColor={{ false: 'rgba(148,163,184,0.35)', true: 'rgba(15, 35, 65, 0.45)' }}
+                  thumbColor={dreamImageEnabled ? SEMI.headerBgBottom : '#e2e8f0'}
+                  ios_backgroundColor="rgba(148,163,184,0.35)"
+                />
               </View>
-              <Switch
-                accessibilityLabel="이미지 생성"
-                value={dreamImageEnabled}
-                onValueChange={onDreamImageEnabledChange}
-                trackColor={{ false: 'rgba(148,163,184,0.35)', true: 'rgba(15, 35, 65, 0.45)' }}
-                thumbColor={dreamImageEnabled ? SEMI.headerBgBottom : '#e2e8f0'}
-                ios_backgroundColor="rgba(148,163,184,0.35)"
-              />
-            </View>
-            <View style={styles.geminiCtaWrap}>
-              <GoldGradientCtaButton
-                label={
-                  isGeneratingLucky ? '분석 중... / Dang phan tich...' : 'AI 행운 번호 생성 / Tao so may man AI'
-                }
-                onPress={onPressGenerate}
-                disabled={isGeneratingLucky}
-              />
-            </View>
-            {isGeneratingLucky && (
-              <ActivityIndicator size="small" color={SEMI.headerBgBottom} style={styles.loader} />
-            )}
-            {!!luckyError && <Text style={styles.geminiErrorText}>{luckyError}</Text>}
-            {luckyResult && (
-              <Animated.View
-                style={[
-                  styles.geminiResultCard,
-                  {
-                    opacity: luckyCardAnimation,
-                    transform: [
-                      {
-                        translateY: luckyCardAnimation.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [20, 0],
-                        }),
-                      },
-                      {
-                        scale: luckyCardAnimation.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [0.96, 1],
-                        }),
-                      },
-                    ],
-                  },
-                ]}
-              >
-                {luckyResult.fortuneSource?.startsWith('local_') ? (
-                  <View style={styles.fortuneSourceBanner}>
-                    <Text style={styles.fortuneSourceBannerText}>
-                      이번 결과는 클라우드 AI 대신 서버 로컬 추천(원인: {luckyResult.fortuneSource})으로
-                      만들어졌어요. 쿼터(429)·일시 불가(503) 등일 수 있습니다. 잠시 후 다시 시도하거나
-                      터미널 로그를 확인해 보세요.
-                    </Text>
-                  </View>
-                ) : null}
-                {luckyResult.fortuneSource === 'gemini_recovered' ? (
-                  <View style={[styles.fortuneSourceBanner, styles.fortuneSourceBannerInfo]}>
-                    <Text style={[styles.fortuneSourceBannerText, styles.fortuneSourceBannerInfoText]}>
-                      이번 결과는 클라우드 AI로 생성됐고, 응답 JSON 일부만 서버에서 맞춤 보강했습니다.
-                      추천 번호는 동일 요청 기준입니다.
-                    </Text>
-                  </View>
-                ) : null}
-                <View style={styles.dreamInterpretCard}>
-                  <Text style={styles.dreamInterpretTitle}>꿈 해몽 / Giai ma giac mo</Text>
-                  <Text style={styles.dreamInterpretText}>{luckyResult.dreamSummary}</Text>
-                </View>
-                <View style={styles.reasonCard}>
-                  <Text style={styles.reasonTitle}>추천 근거 / Ly do goi y</Text>
-                  <Text style={styles.reasonText}>{luckyResult.reasonKo}</Text>
-                  <Text style={styles.reasonText}>{luckyResult.reasonVi}</Text>
-                </View>
-                <View style={styles.numberCard}>
-                  <Text style={styles.numberCardTitle}>추천 번호 / So de xuat</Text>
-                  <DreamFortuneResultNumbers
-                    luckyResult={luckyResult}
-                    revealedLuckyCount={revealedLuckyCount}
-                    luckyBallAnimations={luckyBallAnimations}
-                    luckyGlowAnimation={luckyGlowAnimation}
-                  />
-                </View>
-              </Animated.View>
-            )}
-          </GlassPanel>
-          <GlassButton
-            onPress={onPressOpenDreamJournal}
-            variant="secondary"
-            style={styles.dreamJournalButtonWrap}
-            contentStyle={styles.dreamJournalButton}
-          >
-            <Text style={styles.dreamJournalButtonGlyph}>✦</Text>
-            <View style={styles.dreamJournalButtonTextCol}>
-              <Text style={styles.dreamJournalButtonTitle}>AI 행운번호 기록</Text>
-              <Text style={styles.dreamJournalButtonSub}>Lich su so may man AI / AI lucky number history</Text>
-            </View>
-            <Text style={styles.dreamJournalChevron}>›</Text>
-          </GlassButton>
-        </View>
+              <View style={styles.geminiCtaWrap}>
+                <GoldGradientCtaButton
+                  label={
+                    isGeneratingLucky
+                      ? '분석 중... / Dang phan tich...'
+                      : 'AI 행운 번호 생성 / Tao so may man AI'
+                  }
+                  onPress={onPressGenerate}
+                  disabled={isGeneratingLucky}
+                />
+              </View>
+            </GlassPanel>
+            <GlassButton
+              onPress={onPressOpenDreamJournal}
+              variant="secondary"
+              style={styles.dreamJournalButtonWrap}
+              contentStyle={styles.dreamJournalButton}
+            >
+              <Text style={styles.dreamJournalButtonGlyph}>✦</Text>
+              <View style={styles.dreamJournalButtonTextCol}>
+                <Text style={styles.dreamJournalButtonTitle}>AI 행운번호 기록</Text>
+                <Text style={styles.dreamJournalButtonSub}>Lich su so may man AI / AI lucky number history</Text>
+              </View>
+              <Text style={styles.dreamJournalChevron}>›</Text>
+            </GlassButton>
+          </View>
         </Animated.ScrollView>
       </View>
+
+      <DreamFortuneBottomSheet
+        visible={fortuneSheetVisible}
+        isLoading={isGeneratingLucky}
+        error={luckyError}
+        luckyResult={luckyResult}
+        showMilestoneReward={fortuneSheetMilestone}
+        onClose={onCloseFortuneSheet}
+        revealedLuckyCount={revealedLuckyCount}
+        luckyBallAnimations={luckyBallAnimations}
+        luckyGlowAnimation={luckyGlowAnimation}
+        luckyCardAnimation={luckyCardAnimation}
+      />
     </SafeAreaView>
   );
 }
@@ -277,30 +230,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     ...Platform.select({ android: { elevation: 4 }, default: {} }),
   },
-  resultContainer: {
-    paddingBottom: 36,
-    gap: 22,
-  },
-  section: {
-    paddingVertical: 16,
-    paddingHorizontal: 16,
-    gap: 12,
-  },
-  sectionTitle: {
-    color: SEMI.goldTextOnWhite,
-    fontSize: 18,
-    fontWeight: '800',
-    marginBottom: 10,
-    letterSpacing: SEMI.letterSpacingTitle,
-    lineHeight: SEMI.lineHeightTitle,
-  },
-  helperText: {
-    color: SEMI.bodyMuted,
-    fontSize: 14,
-    marginBottom: 12,
-    lineHeight: SEMI.lineHeightBody,
-    letterSpacing: SEMI.letterSpacingBody,
-  },
   dreamInput: {
     ...glassFieldStyles.inputMultiline,
     minHeight: 220,
@@ -324,8 +253,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    marginTop: 10,
-    marginBottom: 6,
     ...glassFieldStyles.rowField,
   },
   imageToggleTextCol: {
@@ -346,111 +273,10 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     letterSpacing: SEMI.letterSpacingBody,
   },
-  geminiResultCard: {
-    marginTop: 10,
-    ...glassFieldStyles.innerBlock,
-  },
-  fortuneSourceBanner: {
-    backgroundColor: SEMI.luckRedSoft,
-    borderWidth: 1,
-    borderColor: 'rgba(220, 38, 38, 0.35)',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 12,
-  },
-  fortuneSourceBannerText: {
-    color: SEMI.luckRed,
-    fontSize: 13,
-    fontWeight: '700',
-    lineHeight: 20,
-    letterSpacing: SEMI.letterSpacingBody,
-  },
-  fortuneSourceBannerInfo: {
-    backgroundColor: 'rgba(197, 160, 0, 0.12)',
-    borderColor: SEMI.gold,
-  },
-  fortuneSourceBannerInfoText: {
-    color: SEMI.goldTextOnWhite,
-  },
-  dreamInterpretCard: {
-    borderRadius: 0,
-    borderWidth: 0,
-    borderBottomWidth: 1,
-    borderColor: SEMI.cardBorder,
-    backgroundColor: 'transparent',
-    paddingVertical: 12,
-    paddingHorizontal: 2,
-    gap: 6,
-  },
-  dreamInterpretTitle: {
-    color: SEMI.goldTextOnWhite,
-    fontSize: 14,
-    fontWeight: '800',
-    letterSpacing: SEMI.letterSpacingTitle,
-  },
-  dreamInterpretText: {
-    color: SEMI.bodyText,
-    fontSize: 14,
-    lineHeight: 22,
-    fontWeight: '600',
-    letterSpacing: SEMI.letterSpacingBody,
-  },
-  reasonCard: {
-    borderRadius: 0,
-    borderWidth: 0,
-    borderBottomWidth: 1,
-    borderColor: SEMI.cardBorder,
-    backgroundColor: 'transparent',
-    paddingVertical: 12,
-    paddingHorizontal: 2,
-    gap: 8,
-  },
-  reasonTitle: {
-    color: SEMI.goldTextOnWhite,
-    fontSize: 14,
-    fontWeight: '800',
-    letterSpacing: SEMI.letterSpacingTitle,
-  },
-  reasonText: {
-    color: SEMI.bodyText,
-    fontSize: 14,
-    lineHeight: 22,
-    fontWeight: '600',
-    letterSpacing: SEMI.letterSpacingBody,
-  },
-  numberCard: {
-    borderRadius: 0,
-    borderWidth: 0,
-    borderBottomWidth: 0,
-    borderColor: SEMI.cardBorder,
-    backgroundColor: 'transparent',
-    paddingVertical: 12,
-    paddingHorizontal: 2,
-    gap: 10,
-  },
-  numberCardTitle: {
-    color: SEMI.goldTextOnWhite,
-    fontSize: 14,
-    fontWeight: '800',
-    letterSpacing: SEMI.letterSpacingTitle,
-  },
-  geminiErrorText: {
-    color: SEMI.luckRed,
-    fontWeight: '700',
-    marginTop: 6,
-    fontSize: 14,
-    lineHeight: 22,
-    letterSpacing: SEMI.letterSpacingBody,
-  },
-  loader: {
-    paddingVertical: 14,
-  },
   geminiCtaWrap: {
-    marginTop: 10,
     width: '100%',
   },
   dreamJournalButtonWrap: {
-    marginTop: 14,
     width: '100%',
   },
   dreamJournalButton: {
@@ -479,11 +305,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     lineHeight: 18,
-    letterSpacing: 0.25,
   },
   dreamJournalChevron: {
     color: GLASS_BUTTON.textMutedIdle,
-    fontSize: 20,
-    fontWeight: '400',
+    fontSize: 22,
+    fontWeight: '600',
+    opacity: 0.55,
   },
 });

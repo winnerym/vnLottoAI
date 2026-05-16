@@ -2,7 +2,7 @@ import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native
 import { LinearGradient } from 'expo-linear-gradient';
 import { SEMI } from '../theme/semiDarkTheme';
 
-/** 상단 대표 헤더 배너 — `assets/header-cat-bg.png` (AI 복권 마네키 고양이) */
+/** 상단 대표 헤더 배너 — `assets/header-cat-bg.png` (홀로그램 행운번호 마네키) */
 const HEADER_CAT_BG = require('../../assets/header-cat-bg.png');
 
 /** 헤더 영역 높이(스크롤 본문 겹침 계산과 동일해야 함) */
@@ -60,24 +60,24 @@ export function AppHeaderBrand({ showBranding = true, resultTopShade = false }: 
       {resultTopShade ? (
         <LinearGradient
           colors={[
-            'rgba(0, 5, 18, 0.78)',
-            'rgba(0, 10, 24, 0.62)',
-            'rgba(0, 8, 24, 0.42)',
+            'rgba(0, 5, 18, 0.42)',
+            'rgba(0, 10, 24, 0.26)',
+            'rgba(0, 8, 24, 0.12)',
             'transparent',
           ]}
-          locations={[0, 0.32, 0.62, 1]}
-          style={[styles.topDarkShade, { height: Math.round(headerH * 0.58) }]}
+          locations={[0, 0.28, 0.55, 1]}
+          style={[styles.topDarkShade, { height: Math.round(headerH * 0.45) }]}
           pointerEvents="none"
         />
       ) : null}
       <LinearGradient
         colors={[
           'rgba(255,255,255,0)',
-          'rgba(255,255,255,0.225)',
-          'rgba(255,255,255,0.648)',
+          'rgba(255,255,255,0.08)',
+          'rgba(255,255,255,0.32)',
           SEMI.bodyBg,
         ]}
-        locations={[0, 0.38, 0.74, 1]}
+        locations={[0, 0.52, 0.82, 1]}
         style={styles.fadeOverlay}
         pointerEvents="none"
       />
