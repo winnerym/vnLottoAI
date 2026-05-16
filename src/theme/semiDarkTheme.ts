@@ -49,6 +49,18 @@ export const semiCardShadow = Platform.select({
   default: {},
 });
 
+/** 플로팅 하단 탭 바 — 본문 위에 떠 보이도록 조금 더 진한 그림자 */
+export const semiBottomTabBarShadow = Platform.select({
+  ios: {
+    shadowColor: SEMI.shadowColor,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.16,
+    shadowRadius: 20,
+  },
+  android: { elevation: 12 },
+  default: {},
+});
+
 /** 웹 전역 CSS 변수 (세미 다크) */
 export function semiCssVariablesBlock(): string {
   const s = SEMI;

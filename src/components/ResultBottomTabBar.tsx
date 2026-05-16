@@ -2,7 +2,7 @@ import { EvilIcons, Foundation } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BUTTON_GRADIENT, BUTTON_GRADIENT_TEXT } from '../theme/buttonGradient';
-import { SEMI, semiCardShadow } from '../theme/semiDarkTheme';
+import { SEMI, semiBottomTabBarShadow } from '../theme/semiDarkTheme';
 
 export const resultBottomTabBarChromeStyles = StyleSheet.create({
   shell: {
@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
     borderColor: SEMI.cardBorderStrong,
     paddingHorizontal: 8,
     paddingVertical: 8,
-    ...semiCardShadow,
+    ...semiBottomTabBarShadow,
   },
   tab: {
     flex: 1,
