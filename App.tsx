@@ -1,6 +1,7 @@
-import React, { type ReactNode } from 'react';
+import React, { type ReactNode, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { AppRoot } from './src/AppRoot';
+import { AnimatedSplashScreen } from './src/components/AnimatedSplashScreen';
 
 type BoundaryState = { error: Error | null };
 
@@ -25,7 +26,26 @@ class AppErrorBoundary extends React.Component<{ children: ReactNode }, Boundary
   }
 }
 
+export default function App() {
+  const [splashVisible, setSplashVisible] = useState(true);
+
+  return (
+    <AppErrorBoundary>
+      <View style={styles.shell}>
+        {!splashVisible ? <AppRoot initialScreen="result" /> : null}
+        {splashVisible ? (
+          <AnimatedSplashScreen onFinish={() => setSplashVisible(false)} />
+        ) : null}
+      </View>
+    </AppErrorBoundary>
+  );
+}
+
 const styles = StyleSheet.create({
+  shell: {
+    flex: 1,
+    backgroundColor: '#000814',
+  },
   fallback: {
     flex: 1,
     justifyContent: 'center',
@@ -35,11 +55,3 @@ const styles = StyleSheet.create({
   fallbackTitle: { fontSize: 18, fontWeight: '800', marginBottom: 10, color: '#111827' },
   fallbackBody: { fontSize: 14, color: '#4b5563', lineHeight: 22 },
 });
-
-export default function App() {
-  return (
-    <AppErrorBoundary>
-      <AppRoot />
-    </AppErrorBoundary>
-  );
-}

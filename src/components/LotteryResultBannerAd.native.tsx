@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 /** 복권 결과 화면 전용: 결과 블록 바로 아래, 상단 여백으로 구역 분리 */
 const BANNER_TOP_GAP = 20;
 
-export function LotteryResultBannerAd() {
+export function LotteryResultBannerAd({ embedded = false }: { embedded?: boolean }) {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const { BannerAd, BannerAdSize, TestIds } = require('react-native-google-mobile-ads') as {
     BannerAd: ComponentType<{
@@ -17,7 +17,7 @@ export function LotteryResultBannerAd() {
   };
 
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, embedded && styles.wrapEmbedded]}>
       <BannerAd
         unitId={TestIds.BANNER}
         size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
@@ -33,5 +33,8 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'stretch',
     alignItems: 'center',
+  },
+  wrapEmbedded: {
+    marginTop: 0,
   },
 });

@@ -256,6 +256,45 @@ export const appStyles = StyleSheet.create({
   resultTraditionalCard: {
     marginBottom: 0,
   },
+  vietlottSectionPanel: {
+    marginTop: 4,
+  },
+  vietlottSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 4,
+  },
+  vietlottSectionHeaderText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 4,
+  },
+  vietlottSectionCaption: {
+    color: SEMI.bodyMuted,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '600',
+  },
+  vietlottMatchChip: {
+    flexShrink: 0,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(94, 234, 212, 0.45)',
+    backgroundColor: 'rgba(15, 23, 42, 0.88)',
+  },
+  vietlottMatchChipPressed: {
+    opacity: 0.85,
+  },
+  vietlottMatchChipText: {
+    color: '#5eead4',
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.2,
+  },
   traditionalTableBleed: {
     marginTop: 10,
     alignSelf: 'stretch',
@@ -775,23 +814,25 @@ export const appStyles = StyleSheet.create({
   },
   traditionalHistoryCheckRow: {
     flexDirection: 'row',
-    alignItems: 'stretch',
+    alignItems: 'center',
     alignSelf: 'stretch',
     gap: 10,
     marginTop: 8,
   },
   traditionalHistoryCheckTextInput: {
-    flex: 7,
+    flex: 1,
     minWidth: 0,
     ...glassFieldStyles.inputLg,
     color: '#111827',
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '700',
+    textAlign: 'center',
+    letterSpacing: 3,
   },
   traditionalHistoryCheckCta: {
-    flex: 3,
-    minWidth: 0,
-    alignSelf: 'stretch',
+    flexShrink: 0,
+    minWidth: 72,
+    paddingHorizontal: 4,
   },
   traditionalHistoryCheckCtaDisabled: {
     opacity: 0.42,

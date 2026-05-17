@@ -105,6 +105,18 @@ function readPrizeField(prizes: Record<string, unknown>, key: PrizeTierKey): unk
   return prizes[key];
 }
 
+/** 당첨 필드 → 화면 표시용 토큰(DB 배열·공백 구분 문자열과 동일) */
+export function prizeFieldToDisplayTokens(val: unknown): string[] {
+  if (val == null) return [];
+  if (Array.isArray(val)) {
+    return val.map((x) => String(x ?? '').trim()).filter(Boolean);
+  }
+  const s = String(val).trim();
+  if (!s) return [];
+  const parts = s.split(/\s+/).map((v) => v.trim()).filter(Boolean);
+  return parts.length ? parts : [s];
+}
+
 /** 당첨 필드에서 숫자 덩어리만 추출 (문자열 비교용) */
 export function prizeFieldToDigitTokens(val: unknown): string[] {
   const text = Array.isArray(val)
@@ -121,16 +133,25 @@ export function prizeFieldToDigitTokens(val: unknown): string[] {
 }
 
 /**
- * 사용자 6자리와 당첨 번호(숫자만)의 **끝 L자리** 문자열 일치.
- * 당첨 쪽이 L보다 짧으면 왼쪽을 '0'으로 채움 (앞자리 0 대비).
+ * 베트남 전통 복권 엄격 매칭 — 당첨 번호의 **실제 자릿수 N**만 사용.
+ * `userSix.slice(-N) === winNumber` (padStart·고정 tier L 사용 안 함)
  */
-export function rightSuffixStringMatch(userSix: string, winningDigits: string, L: number): boolean {
-  if (L < 2 || L > 6 || userSix.length !== 6) return false;
-  const u = userSix.slice(-L);
-  const wRaw = winningDigits.replace(/\D/g, '');
-  if (!wRaw) return false;
-  const w = wRaw.length >= L ? wRaw.slice(-L) : wRaw.padStart(L, '0');
-  return u === w;
+export function strictSuffixDigitMatch(userSix: string, winningDigits: string): boolean {
+  const user = userSix.replace(/\D/g, '');
+  if (user.length !== 6) return false;
+  const win = winningDigits.replace(/\D/g, '');
+  const N = win.length;
+  if (N < 1 || N > 6) return false;
+  return user.slice(-N) === win;
+}
+
+/** @deprecated 세 번째 인자(tier L)는 무시됩니다. {@link strictSuffixDigitMatch} 사용 권장 */
+export function rightSuffixStringMatch(
+  userSix: string,
+  winningDigits: string,
+  _tierLen?: number,
+): boolean {
+  return strictSuffixDigitMatch(userSix, winningDigits);
 }
 
 /** 한 회차(row)에서 가장 높은 등수만 골라 히트 1건 생성. 없으면 null */
@@ -141,18 +162,18 @@ export function bestMatchForRowSixDigit(
 ): SixDigitSuffixMatchHit | null {
   const prizes =
     row.prizes && typeof row.prizes === 'object' ? (row.prizes as Record<string, unknown>) : {};
-  const lens = tierSuffixLengths(region);
   let best: { tier: PrizeTierKey; L: number; order: number } | null = null;
 
   for (let order = 0; order < PRIZE_TIER_KEYS.length; order++) {
     const tier = PRIZE_TIER_KEYS[order]!;
-    const L = lens[tier];
     const val = readPrizeField(prizes, tier);
     const tokens = prizeFieldToDigitTokens(val);
     for (let ti = 0; ti < tokens.length; ti++) {
-      if (rightSuffixStringMatch(userSix, tokens[ti]!, L)) {
+      const token = tokens[ti]!;
+      if (strictSuffixDigitMatch(userSix, token)) {
+        const N = token.replace(/\D/g, '').length;
         if (!best || order < best.order) {
-          best = { tier, L, order };
+          best = { tier, L: N, order };
         }
         break;
       }

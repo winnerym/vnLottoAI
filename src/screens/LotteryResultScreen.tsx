@@ -33,6 +33,7 @@ import { CollapsibleStickyBar } from '../components/CollapsibleScrollHeader';
 import { RESULT_SCREEN_CHROME } from '../navigation/resultScreenChrome';
 import { AdmobTestBanner } from '../components/AdmobTestBanner';
 import { LotteryResultBannerAd } from '../components/LotteryResultBannerAd';
+import { ResultAdBannerSlot } from '../components/ResultAdBannerSlot';
 import { SEMI } from '../theme/semiDarkTheme';
 import { MODERN_SPACE } from '../theme/modernLayout';
 import { appStyles as styles } from '../styles/appStyles';
@@ -556,6 +557,7 @@ export function LotteryResultScreen({
               </View>
             ) : null}
             </GlassPanel>
+            <ResultAdBannerSlot />
           </View>
 
           <GlassPanel style={styles.resultSection}>

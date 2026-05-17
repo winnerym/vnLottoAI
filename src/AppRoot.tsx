@@ -67,6 +67,7 @@ import { LuckRedGradientBall } from './components/LuckRedGradientBall';
 import { DreamDemographicsModal } from './components/DreamDemographicsModal';
 import { AdmobTestBanner } from './components/AdmobTestBanner';
 import { LotteryResultBannerAd } from './components/LotteryResultBannerAd';
+import { ResultAdBannerSlot } from './components/ResultAdBannerSlot';
 import { initMobileAds } from './lib/initMobileAds';
 import { GLASS_BUTTON } from './theme/glassButton';
 import { GLASS_PANEL, glassWebBackdropStyle } from './theme/glassPanel';
@@ -123,6 +124,10 @@ import {
 } from './components/NavyGradientSelectChip';
 import { MODERN_SPACE } from './theme/modernLayout';
 import { LoginBottomSheet } from './components/LoginBottomSheet';
+import { TraditionalHistoryCheckBottomSheet } from './components/TraditionalHistoryCheckBottomSheet';
+import { VietlottSearchBottomSheet } from './components/vietlott/VietlottSearchBottomSheet';
+import { fetchVietlottSearchHit } from './lib/vietlottSearchMatch';
+import type { VietlottGameKey, VietlottSearchPayload } from './lib/vietlottSearchConfig';
 import { loginComingSoonApple, loginComingSoonZalo } from './screens/LoginScreen';
 import type { PrizeDisplayMode } from './lib/prizeTailFormat';
 import { formatBallWithMode, formatPrizeValueWithMode } from './lib/prizeTailFormat';
@@ -131,10 +136,12 @@ import {
   type TraditionalHistoryScanRow,
 } from './lib/traditionalUserHistoryMatch';
 import {
-  scanSixDigitSuffixHistory,
-  SIX_DIGIT_HISTORY_EMPTY_VI,
-  type SixDigitSuffixMatchHit,
-} from './lib/traditionalSixDigitSuffixScan';
+  searchSixDigitInDrawHistory,
+  rowsToDrawRecords,
+  TRADITIONAL_QUICK_SEARCH_MOCK,
+  type QuickSearchListItem,
+  type TraditionalDrawRecord,
+} from './lib/traditionalQuickSearch';
 import { appStyles as styles } from './styles/appStyles';
 type LotteryResultType =
   | 'traditional'
@@ -334,7 +341,20 @@ type AuthResumeState = {
   luckyResult: LuckyNumberResponse | null;
 };
 
-export function AppRoot() {
+export type AppRootInitialScreen =
+  | 'welcome'
+  | 'result'
+  | 'dream'
+  | 'dreamJournal'
+  | 'vietlottHistory'
+  | 'user';
+
+type AppRootProps = {
+  /** 스플래시 종료 후 첫 화면 (기본 welcome) */
+  initialScreen?: AppRootInitialScreen;
+};
+
+export function AppRoot({ initialScreen = 'welcome' }: AppRootProps) {
   const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
   const resultScrollPaddingTop = useMemo(
     () => getAppHeaderScrollContentPaddingTop(viewportHeight),
@@ -344,9 +364,7 @@ export function AppRoot() {
     () => getAppHeaderScrollContentPaddingTopWelcome(viewportHeight),
     [viewportHeight],
   );
-  const [currentScreen, setCurrentScreen] = useState<
-    'welcome' | 'result' | 'dream' | 'dreamJournal' | 'vietlottHistory' | 'user'
-  >('welcome');
+  const [currentScreen, setCurrentScreen] = useState<AppRootInitialScreen>(initialScreen);
   const [vietlottHistoryInitialLottery, setVietlottHistoryInitialLottery] = useState('Mega 6/45');
   const [selectedRegion, setSelectedRegion] = useState<RegionKey>('south');
   const [selectedProvince, setSelectedProvince] = useState<string>(PROVINCES.south[0]);
@@ -367,11 +385,18 @@ export function AppRoot() {
   const [resultError, setResultError] = useState('');
   const historyScanGenRef = useRef(0);
   const [historyCheckText, setHistoryCheckText] = useState('');
-  const [historyCheckSixHits, setHistoryCheckSixHits] = useState<SixDigitSuffixMatchHit[]>([]);
-  const [historyCheckSixBestHeadline, setHistoryCheckSixBestHeadline] = useState<string | null>(null);
+  const [quickSearchListItems, setQuickSearchListItems] = useState<QuickSearchListItem[]>([]);
+  const [quickSearchDrawById, setQuickSearchDrawById] = useState<Record<string, TraditionalDrawRecord>>(
+    {},
+  );
   const [historyCheckLoading, setHistoryCheckLoading] = useState(false);
   const [historyCheckError, setHistoryCheckError] = useState('');
   const [historyCheckHasRun, setHistoryCheckHasRun] = useState(false);
+  const [historyCheckSheetVisible, setHistoryCheckSheetVisible] = useState(false);
+  const [vietlottSearchSheetVisible, setVietlottSearchSheetVisible] = useState(false);
+  const [vietlottSearchLoading, setVietlottSearchLoading] = useState(false);
+  const [vietlottSearchMessage, setVietlottSearchMessage] = useState<string | null>(null);
+  const [vietlottSearchOk, setVietlottSearchOk] = useState<boolean | null>(null);
   const onHistoryCheckSixChange = useCallback((text: string) => {
     setHistoryCheckText(sanitizeTraditionalHistorySixInput(text));
   }, []);
@@ -724,27 +749,78 @@ export function AppRoot() {
     if (digits6.length !== 6) return;
 
     const myGen = ++historyScanGenRef.current;
+    setHistoryCheckSheetVisible(true);
     setHistoryCheckLoading(true);
     setHistoryCheckError('');
     setHistoryCheckHasRun(true);
     try {
       const rows = await fetchAllTraditionalRowsForSelectedRegion();
       if (myGen !== historyScanGenRef.current) return;
-      const { hits, bestRankHeadlineKo } = scanSixDigitSuffixHistory(rows, digits6, selectedRegion);
-      setHistoryCheckSixHits(hits);
-      setHistoryCheckSixBestHeadline(bestRankHeadlineKo);
+      const records = rowsToDrawRecords(rows);
+      const pool =
+        records.length > 0 ? records : TRADITIONAL_QUICK_SEARCH_MOCK;
+      const { listItems, drawById } = searchSixDigitInDrawHistory(
+        digits6,
+        pool,
+        selectedRegion,
+      );
+      setQuickSearchListItems(listItems);
+      setQuickSearchDrawById(drawById);
     } catch (e) {
       if (myGen !== historyScanGenRef.current) return;
       const message = e instanceof Error ? e.message : '역대 조회에 실패했습니다.';
       setHistoryCheckError(message);
-      setHistoryCheckSixHits([]);
-      setHistoryCheckSixBestHeadline(null);
+      setQuickSearchListItems([]);
+      setQuickSearchDrawById({});
     } finally {
       if (myGen === historyScanGenRef.current) {
         setHistoryCheckLoading(false);
       }
     }
   }, [historyCheckText, fetchAllTraditionalRowsForSelectedRegion, selectedRegion]);
+
+  const vietlottSheetInitialGame = useMemo((): VietlottGameKey => {
+    const first = selectedLotteries[0];
+    const rt = first ? LOTTERY_TYPE_MAP[first] : undefined;
+    if (rt === 'mega645' || rt === 'power655' || rt === 'keno' || rt === 'max3d' || rt === 'max3dpro') {
+      return rt;
+    }
+    return 'mega645';
+  }, [selectedLotteries]);
+
+  const handleVietlottSheetSearch = useCallback(async (payload: VietlottSearchPayload) => {
+    setVietlottSearchLoading(true);
+    setVietlottSearchMessage(null);
+    setVietlottSearchOk(null);
+    try {
+      const { row, error } = await fetchVietlottSearchHit(payload);
+      if (error) {
+        setVietlottSearchOk(false);
+        setVietlottSearchMessage(error);
+        return;
+      }
+      if (!row) {
+        setVietlottSearchOk(false);
+        setVietlottSearchMessage('해당 회차·날짜의 추첨 결과를 찾을 수 없습니다.');
+        return;
+      }
+      const dateLabel = isoToDdMmYyyy(row.draw_date) || row.draw_date;
+      setVietlottSearchOk(true);
+      setVietlottSearchMessage(`${dateLabel} · ${row.matchSummary}`);
+    } catch (e) {
+      setVietlottSearchOk(false);
+      setVietlottSearchMessage(e instanceof Error ? e.message : '조회에 실패했습니다.');
+    } finally {
+      setVietlottSearchLoading(false);
+    }
+  }, []);
+
+  const closeVietlottSearchSheet = useCallback(() => {
+    setVietlottSearchSheetVisible(false);
+    setVietlottSearchMessage(null);
+    setVietlottSearchOk(null);
+    setVietlottSearchLoading(false);
+  }, []);
 
   const traditionalTableUsableWidth = useMemo(() => {
     // container(12*2) + resultSection(4*2) 보정
@@ -2066,7 +2142,7 @@ export function AppRoot() {
                 accessibilityLabel="빠른검색용 번호 6자리, 숫자만"
               />
               <GlassButton
-                label="조회하기"
+                label="조회"
                 onPress={() => void onPressScanTraditionalHistory()}
                 disabled={historyCheckLoading || !historyCheckSubmitReady}
                 loading={historyCheckLoading}
@@ -2077,50 +2153,6 @@ export function AppRoot() {
                 ]}
               />
             </View>
-            {historyCheckError ? (
-              <Text style={[styles.emptyLotteryText, { color: '#fca5a5', marginTop: 8 }]}>
-                {historyCheckError}
-              </Text>
-            ) : null}
-            {historyCheckHasRun && !historyCheckLoading && !historyCheckError ? (
-              <>
-                {historyCheckSixBestHeadline && historyCheckSixHits.length > 0 ? (
-                  <Text style={styles.traditionalHistoryCheckBestRank}>
-                    {historyCheckSixBestHeadline}
-                  </Text>
-                ) : null}
-                <Text style={styles.traditionalHistoryCheckSummary}>
-                  {selectedRegionLabel} miền 전체 기준 역대 당첨 {historyCheckSixHits.length}건입니다.
-                </Text>
-                {historyCheckSixHits.length === 0 ? (
-                  <Text style={styles.emptyLotteryText}>{SIX_DIGIT_HISTORY_EMPTY_VI}</Text>
-                ) : (
-                  <View style={styles.traditionalHistoryCheckList}>
-                    {historyCheckSixHits.slice(0, 400).map((hit, li) => (
-                      <View
-                        key={`sixth-${hit.drawDate}-${hit.kyLabel}-${hit.province}-${hit.rankKey}-${li}`}
-                        style={styles.traditionalHistoryCheckHitRow}
-                      >
-                        <Text style={styles.traditionalHistoryCheckHitDate}>
-                          {isoToDdMmYyyy(hit.drawDate) || hit.drawDate} · 회차 {hit.kyLabel} · {hit.province}
-                        </Text>
-                        <Text style={styles.traditionalHistoryCheckHitDetail}>
-                          {hit.rankLabelKo} · 끝 {hit.matchedSuffixLen}자리 일치 ({hit.rankLabelVi})
-                        </Text>
-                        <Text style={[styles.traditionalHistoryCheckHitDetail, { fontSize: 12, marginTop: 2 }]}>
-                          {hit.prizeAmountVi}
-                        </Text>
-                      </View>
-                    ))}
-                    {historyCheckSixHits.length > 400 ? (
-                      <Text style={styles.resultSectionCaption}>
-                        총 {historyCheckSixHits.length}건 중 상위 400건만 표시했습니다.
-                      </Text>
-                    ) : null}
-                  </View>
-                )}
-              </>
-            ) : null}
           </GlassPanel>
 
           <GlassPanel style={styles.resultSection}>
@@ -2422,10 +2454,29 @@ export function AppRoot() {
               </View>
             ) : null}
             </GlassPanel>
+            <ResultAdBannerSlot />
           </View>
 
-          <GlassPanel style={styles.resultSection}>
-            <Text style={styles.resultSectionTitle}>추첨식 복권 / Vietlott</Text>
+          <GlassPanel style={[styles.resultSection, styles.vietlottSectionPanel]}>
+            <View style={styles.vietlottSectionHeader}>
+              <View style={styles.vietlottSectionHeaderText}>
+                <Text style={styles.resultSectionTitle}>추첨식 복권 / Vietlott</Text>
+                <Text style={styles.vietlottSectionCaption}>
+                  최신 추첨 결과 · 역대 당첨번호는 카드별 모두보기
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setVietlottSearchSheetVisible(true)}
+                style={({ pressed }) => [
+                  styles.vietlottMatchChip,
+                  pressed && styles.vietlottMatchChipPressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="내 번호 직접 맞추기, 추첨식 복권 검색 바텀 시트 열기"
+              >
+                <Text style={styles.vietlottMatchChipText}>🔍 내 번호 직접 맞추기</Text>
+              </Pressable>
+            </View>
             {isLoadingResults ? (
               <ActivityIndicator size="large" color="#d1d5db" style={styles.loader} />
             ) : selectedLotteries.length === 0 ? (
@@ -2605,6 +2656,27 @@ export function AppRoot() {
         <AdmobTestBanner />
         </View>
       </SafeAreaView>
+      <TraditionalHistoryCheckBottomSheet
+        visible={historyCheckSheetVisible}
+        isLoading={historyCheckLoading}
+        hasRun={historyCheckHasRun}
+        error={historyCheckError}
+        queryDigits={historyCheckText}
+        listItems={quickSearchListItems}
+        drawById={quickSearchDrawById}
+        onClose={() => setHistoryCheckSheetVisible(false)}
+      />
+      <VietlottSearchBottomSheet
+        visible={vietlottSearchSheetVisible}
+        searching={vietlottSearchLoading}
+        resultMessage={vietlottSearchMessage}
+        resultOk={vietlottSearchOk}
+        initialGame={vietlottSheetInitialGame}
+        onClose={closeVietlottSearchSheet}
+        onSearch={(payload) => {
+          void handleVietlottSheetSearch(payload);
+        }}
+      />
       {loginBottomSheet}
     </>
     );

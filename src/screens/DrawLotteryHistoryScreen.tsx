@@ -34,7 +34,6 @@ import {
   goldGradientActiveTextStyle,
 } from '../components/NavyGradientSelectChip';
 import { SEMI } from '../theme/semiDarkTheme';
-
 type DrawLotteryResultType = 'mega645' | 'power655' | 'keno' | 'max3d' | 'max3dpro';
 
 export type LotteryResultHistoryRow = {
